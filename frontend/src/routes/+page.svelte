@@ -28,6 +28,7 @@
   let { data } = $props();
   const theme = $derived(themeById(page.data.theme));
   let heroImage: HTMLImageElement;
+  let heroForeground: HTMLImageElement | undefined = $state();
   // A slight zoom hides the parallax edge, but it would crop art shown whole, so that art skips the parallax.
   const heroScale = $derived(theme.heroFullImage ? 1 : 1.045);
   let statsSection: HTMLElement;
@@ -79,7 +80,9 @@
     const render = () => {
       // Art shown whole has no zoom to hide the shift, so it stays put.
       const heroOffset = theme.heroFullImage ? 0 : Math.max(-18, smoothScrollY * -0.032);
-      heroImage.style.transform = `translate3d(0,${heroOffset}px,0) scale(${heroScale})`;
+      const transform = `translate3d(0,${heroOffset}px,0) scale(${heroScale})`;
+      heroImage.style.transform = transform;
+      if (heroForeground) heroForeground.style.transform = transform;
     };
     const tick = () => {
       const delta = targetScrollY - smoothScrollY;
@@ -259,6 +262,23 @@
     <div class="seq-hero-vignette"></div>
   {/if}
   <div class="seq-hero-fade"></div>
+  {#if theme.heroForeground}
+    <div class="seq-hero-bg-wrap seq-hero-fg-wrap">
+      <img
+        src={IMG + theme.heroForeground.src}
+        srcset={theme.heroSmall && theme.heroForeground.small
+          ? `${IMG + theme.heroForeground.small} ${theme.heroSmall.width}w, ${IMG + theme.heroForeground.src} ${theme.heroSmall.fullWidth}w`
+          : undefined}
+        sizes={theme.heroSmall && theme.heroForeground.small ? "100vw" : undefined}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        class="seq-hero-bg"
+        bind:this={heroForeground}
+        style="transform:translate3d(0,0px,0) scale({heroScale})"
+      />
+    </div>
+  {/if}
   {#if !theme.heroHideSparks}
     <HeroSparks />
   {/if}

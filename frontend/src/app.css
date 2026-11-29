@@ -1291,6 +1291,12 @@ textarea.seq-input {
   will-change: transform;
 }
 
+/* Figures cut out of the art sit over the fade, so they stay sharp to the bottom edge. */
+.seq-hero-fg-wrap {
+  z-index: 3;
+  pointer-events: none;
+}
+
 .seq-hero-vignette {
   position: absolute;
   inset: 0;

@@ -26,6 +26,12 @@ export interface Theme {
   heroSnow?: boolean;
   /** A narrower copy for phones, and the full image's width so the browser can choose. */
   heroSmall?: { src: string; width: number; fullWidth: number };
+  /**
+   * Figures cut out of the art, drawn over the bottom fade so they stay sharp to the
+   * edge. Transparent everywhere else, at the same size as `heroImage` so they line up;
+   * `small` matches `heroSmall`.
+   */
+  heroForeground?: { src: string; small?: string };
   /** A few hundred bytes of the art, inlined so the first paint already has its colours. */
   heroPreview?: string;
   /** Not offered to visitors yet; still usable as the configured default. */
@@ -57,9 +63,10 @@ export const THEMES: readonly Theme[] = [
     label: "Winter",
     description:
       "Christmas night at the guild tree: the classic midnight palette under string lights and fresh snow.",
-    heroImage: "winter_banner.avif",
-    heroSmall: { src: "winter_banner-1280.avif", width: 1280, fullWidth: 2560 },
-    heroPreview: "data:image/webp;base64,UklGRgIBAABXRUJQVlA4IPYAAADwBgCdASogABIAPu1gqE2ppaOiMAgBMB2JQBjk3abqof7a63QBkgZgNncYGTgQCSiSeKo6PkzH9H+3zFqD2nsAAP7s2TFxWqHJtEbMLB7+hvVwbkMEfrZ5EfnfAbe4mnomV1s8SPSA0+F862jCezpU6fH1f3JzUqLuAziGc1DtXphE+Q2TSUqdUF924q3pAOYyJXJsM3gakYrnzYee/bngWyhvJ0/WZgPi/QQ6PkfMEEE8aSnJFjTHdo8WFmZzAU4C/zWtoGuSaDSidP0Kx35Iyur96+QjAz8v20+vGTcdhKXTqKEWbL0KXLSicqIPrkiU5IEgAAA=",
+    heroImage: "winter_scene.avif",
+    heroSmall: { src: "winter_scene-1280.avif", width: 1280, fullWidth: 2000 },
+    heroForeground: { src: "winter_figures.avif", small: "winter_figures-1280.avif" },
+    heroPreview: "data:image/webp;base64,UklGRvIAAABXRUJQVlA4IOYAAABQBgCdASogABIAPu1qr1AppaSiqAqpMB2JYwCACJXd/21VugA2bDNgBRY214QETgiaveo+1T/63M5LAAD+9CzPBz9urc9k99fZE8uANJUArSZ4OaE6T/y6Gy40f5iOLdQN92et/bcuyqfV5UIXSCXFoSxH3h1VsCg1Tdavi2rWb8BkinC3JE2klITZUSrIwoT4mJXQ+hKH5NH1NVdq/wBBaMCFIa5IrXYupRNHheNPh8jOPAhn4VIz53ISn5yHhr/JUIEuF4TXuJe+I33eCvUxVjVR7JBQCVtDbdllOk8PfiLil3qgAA==",
     heroFullImage: true,
     heroHideTitle: true,
     heroHideSparks: true,
