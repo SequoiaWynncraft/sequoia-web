@@ -28,7 +28,7 @@
   let { data } = $props();
   const theme = $derived(themeById(page.data.theme));
   let heroImage: HTMLImageElement;
-  // A slight zoom hides the parallax edge, but it would crop art shown whole.
+  // A slight zoom hides the parallax edge, but it would crop art shown whole, so that art skips the parallax.
   const heroScale = $derived(theme.heroFullImage ? 1 : 1.045);
   let statsSection: HTMLElement;
   let refreshedHomepageStats = $state<HomepageStats | null>(null);
@@ -77,7 +77,8 @@
     let targetScrollY = smoothScrollY;
     let raf = 0;
     const render = () => {
-      const heroOffset = Math.max(-18, smoothScrollY * -0.032);
+      // Art shown whole has no zoom to hide the shift, so it stays put.
+      const heroOffset = theme.heroFullImage ? 0 : Math.max(-18, smoothScrollY * -0.032);
       heroImage.style.transform = `translate3d(0,${heroOffset}px,0) scale(${heroScale})`;
     };
     const tick = () => {
