@@ -20,6 +20,8 @@ export interface Theme {
   heroHideTitle?: boolean;
   /** Leave out the gold sparks that drift up over the homepage hero. */
   heroHideSparks?: boolean;
+  /** Let snow fall over the homepage hero. */
+  heroSnow?: boolean;
   /** A narrower copy for phones, and the full image's width so the browser can choose. */
   heroSmall?: { src: string; width: number; fullWidth: number };
   /** A few hundred bytes of the art, inlined so the first paint already has its colours. */
@@ -59,6 +61,7 @@ export const THEMES: readonly Theme[] = [
     heroFullImage: true,
     heroHideTitle: true,
     heroHideSparks: true,
+    heroSnow: true,
     hidden: true,
   },
 ];

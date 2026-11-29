@@ -5,6 +5,7 @@
   import SectionHeading from "#lib/design-system/components/SectionHeading.svelte";
   import StatBlock from "#lib/design-system/components/StatBlock.svelte";
   import HeroSparks from "#lib/components/HeroSparks.svelte";
+  import HeroSnow from "#lib/components/HeroSnow.svelte";
   import BranchmasterLane from "#lib/components/BranchmasterLane.svelte";
   import type { BranchmasterCardData } from "#lib/components/BranchmasterCard.svelte";
   import SequoianTree from "#lib/components/SequoianTree.svelte";
@@ -257,6 +258,9 @@
   <div class="seq-hero-fade"></div>
   {#if !theme.heroHideSparks}
     <HeroSparks />
+  {/if}
+  {#if theme.heroSnow}
+    <HeroSnow />
   {/if}
   {#if theme.heroHideTitle}
     <!-- Kept for screen readers and the document outline; the art shows the name. -->
