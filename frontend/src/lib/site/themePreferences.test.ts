@@ -53,10 +53,10 @@ describe("THEMES", () => {
   });
 
   it.each([
-    ["", "winter"],
+    ["", "gaz-purple"],
     ["autumn", "autumn"],
     ["winter", "winter"],
-    ["no-such-theme", "winter"],
+    ["no-such-theme", "gaz-purple"],
   ])("resolves a configured default of %j to %s and offers it", async (configured, expected) => {
     vi.resetModules();
     vi.doMock("#lib/config/public.js", () => ({ CONFIGURED_DEFAULT_THEME: configured }));
