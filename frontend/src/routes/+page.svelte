@@ -254,7 +254,9 @@
       style="transform:translate3d(0,0px,0) scale({heroScale})"
     />
   </div>
-  <div class="seq-hero-vignette"></div>
+  {#if !theme.heroHideVignette}
+    <div class="seq-hero-vignette"></div>
+  {/if}
   <div class="seq-hero-fade"></div>
   {#if !theme.heroHideSparks}
     <HeroSparks />

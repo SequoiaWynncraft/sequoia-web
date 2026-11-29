@@ -20,6 +20,8 @@ export interface Theme {
   heroHideTitle?: boolean;
   /** Leave out the gold sparks that drift up over the homepage hero. */
   heroHideSparks?: boolean;
+  /** Leave out the dark vignette that frames the homepage hero, so the art shows at full brightness. */
+  heroHideVignette?: boolean;
   /** Let snow fall over the homepage hero. */
   heroSnow?: boolean;
   /** A narrower copy for phones, and the full image's width so the browser can choose. */
@@ -61,6 +63,7 @@ export const THEMES: readonly Theme[] = [
     heroFullImage: true,
     heroHideTitle: true,
     heroHideSparks: true,
+    heroHideVignette: true,
     heroSnow: true,
     hidden: true,
   },
