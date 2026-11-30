@@ -5,6 +5,7 @@
   import SectionHeading from "#lib/design-system/components/SectionHeading.svelte";
   import StatBlock from "#lib/design-system/components/StatBlock.svelte";
   import HeroSparks from "#lib/components/HeroSparks.svelte";
+  import HeroSnow from "#lib/components/HeroSnow.svelte";
   import BranchmasterLane from "#lib/components/BranchmasterLane.svelte";
   import type { BranchmasterCardData } from "#lib/components/BranchmasterCard.svelte";
   import SequoianTree from "#lib/components/SequoianTree.svelte";
@@ -27,6 +28,9 @@
   let { data } = $props();
   const theme = $derived(themeById(page.data.theme));
   let heroImage: HTMLImageElement;
+  let heroForeground: HTMLImageElement | undefined = $state();
+  // A slight zoom hides the parallax edge, but it would crop art shown whole, so that art skips the parallax.
+  const heroScale = $derived(theme.heroFullImage ? 1 : 1.045);
   let statsSection: HTMLElement;
   let refreshedHomepageStats = $state<HomepageStats | null>(null);
   const homepageStats = $derived(refreshedHomepageStats ?? data.homepageStats);
@@ -74,8 +78,11 @@
     let targetScrollY = smoothScrollY;
     let raf = 0;
     const render = () => {
-      const heroOffset = Math.max(-18, smoothScrollY * -0.032);
-      heroImage.style.transform = `translate3d(0,${heroOffset}px,0) scale(1.045)`;
+      // Art shown whole has no zoom to hide the shift, so it stays put.
+      const heroOffset = theme.heroFullImage ? 0 : Math.max(-18, smoothScrollY * -0.032);
+      const transform = `translate3d(0,${heroOffset}px,0) scale(${heroScale})`;
+      heroImage.style.transform = transform;
+      if (heroForeground) heroForeground.style.transform = transform;
     };
     const tick = () => {
       const delta = targetScrollY - smoothScrollY;
@@ -234,7 +241,7 @@
 
 </script>
 
-<section class="seq-hero seq-home-page">
+<section class="seq-hero seq-home-page" class:seq-hero-full={theme.heroFullImage}>
   <div class="seq-hero-bg-wrap" style:background-image={theme.heroPreview ? `url(${theme.heroPreview})` : undefined}>
     <img
       src={IMG + theme.heroImage}
@@ -248,17 +255,46 @@
       fetchpriority="high"
       class="seq-hero-bg"
       bind:this={heroImage}
-      style="transform:translate3d(0,0px,0) scale(1.045)"
+      style="transform:translate3d(0,0px,0) scale({heroScale})"
     />
   </div>
-  <div class="seq-hero-vignette"></div>
+  {#if !theme.heroHideVignette}
+    <div class="seq-hero-vignette"></div>
+  {/if}
   <div class="seq-hero-fade"></div>
-  <HeroSparks />
-  <div class="seq-hero-content">
-    <h1 class="seq-hero-title text-gold-gradient">
-      {BRAND.name}
-    </h1>
-  </div>
+  {#if theme.heroForeground}
+    <div class="seq-hero-bg-wrap seq-hero-fg-wrap">
+      <img
+        src={IMG + theme.heroForeground.src}
+        srcset={theme.heroSmall && theme.heroForeground.small
+          ? `${IMG + theme.heroForeground.small} ${theme.heroSmall.width}w, ${IMG + theme.heroForeground.src} ${theme.heroSmall.fullWidth}w`
+          : undefined}
+        sizes={theme.heroSmall && theme.heroForeground.small ? "100vw" : undefined}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        class="seq-hero-bg"
+        bind:this={heroForeground}
+        style="transform:translate3d(0,0px,0) scale({heroScale})"
+      />
+    </div>
+  {/if}
+  {#if !theme.heroHideSparks}
+    <HeroSparks />
+  {/if}
+  {#if theme.heroSnow}
+    <HeroSnow />
+  {/if}
+  {#if theme.heroHideTitle}
+    <!-- Kept for screen readers and the document outline; the art shows the name. -->
+    <h1 class="seq-visually-hidden">{BRAND.name}</h1>
+  {:else}
+    <div class="seq-hero-content">
+      <h1 class="seq-hero-title text-gold-gradient">
+        {BRAND.name}
+      </h1>
+    </div>
+  {/if}
   <div class="seq-hero-scroll">
     <span class="seq-hero-kicker">Explore</span>
     <div class="seq-hero-chevron"></div>
