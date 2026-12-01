@@ -27,7 +27,7 @@
   const IMG = "/assets/images/";
   let { data } = $props();
   const theme = $derived(themeById(page.data.theme));
-  let heroImage: HTMLImageElement;
+  let heroImage: HTMLImageElement | undefined = $state();
   let heroForeground: HTMLImageElement | undefined = $state();
   // A slight zoom hides the parallax edge, but it would crop art shown whole, so that art skips the parallax.
   const heroScale = $derived(theme.heroFullImage ? 1 : 1.045);
@@ -70,19 +70,31 @@
     refreshedHomepageStats = stats;
   }
 
-  onMount(() => {
+  $effect(() => {
+    const bg = heroImage;
+    const fg = heroForeground;
+    const fullImage = Boolean(theme.heroFullImage);
+    const scale = heroScale;
+    if (!bg) return;
+
+    const setTransform = (offset: number) => {
+      const transform = `translate3d(0,${offset}px,0) scale(${scale})`;
+      bg.style.transform = transform;
+      if (fg) fg.style.transform = transform;
+    };
+
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || !heroImage) return;
+    // Art shown whole has no zoom to hide the shift, so skip the scroll listener and RAF loop.
+    if (reducedMotion || fullImage) {
+      setTransform(0);
+      return;
+    }
 
     let smoothScrollY = window.scrollY;
     let targetScrollY = smoothScrollY;
     let raf = 0;
     const render = () => {
-      // Art shown whole has no zoom to hide the shift, so it stays put.
-      const heroOffset = theme.heroFullImage ? 0 : Math.max(-18, smoothScrollY * -0.032);
-      const transform = `translate3d(0,${heroOffset}px,0) scale(${heroScale})`;
-      heroImage.style.transform = transform;
-      if (heroForeground) heroForeground.style.transform = transform;
+      setTransform(Math.max(-18, smoothScrollY * -0.032));
     };
     const tick = () => {
       const delta = targetScrollY - smoothScrollY;

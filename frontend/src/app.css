@@ -1269,6 +1269,7 @@ textarea.seq-input {
 .seq-hero-full .seq-hero-bg {
   object-position: center top;
   transform-origin: center top;
+  will-change: auto;
 }
 
 .seq-hero-bg-wrap {
