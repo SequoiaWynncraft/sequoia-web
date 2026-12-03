@@ -35,6 +35,7 @@ pub struct WynnClient {
 impl WynnClient {
     pub fn new(base_url: String, access_token: String) -> anyhow::Result<Self> {
         let http = reqwest::Client::builder()
+            .use_preconfigured_tls(crate::tls::client_config()?)
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
             .build()
