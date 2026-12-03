@@ -11,6 +11,7 @@ anyhow.workspace = true
 axum.workspace = true
 hex.workspace = true
 reqwest.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -22,6 +23,7 @@ tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+webpki-roots.workspace = true
 
 [lints]
 workspace = true
