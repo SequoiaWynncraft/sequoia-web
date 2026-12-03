@@ -8,6 +8,7 @@ mod http;
 mod model;
 mod poller;
 mod retention;
+mod tls;
 mod wynn;
 
 #[tokio::main]
