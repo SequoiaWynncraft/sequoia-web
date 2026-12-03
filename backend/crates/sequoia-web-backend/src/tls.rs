@@ -2,7 +2,8 @@
 //!
 //! The provider is aws-lc-rs, built with rustls's `prefer-post-quantum`
 //! feature, so every handshake offers the hybrid group X25519MLKEM768 first.
-//! Traffic recorded today then stays safe from a later quantum computer.
+//! When the server picks it (TLS 1.3 only), traffic recorded today stays safe
+//! from a later break of X25519. A server may still pick a classical group.
 //! ring has no ML-KEM, so it is not compiled in.
 //!
 //! Clients take this config explicitly instead of a process-wide default
