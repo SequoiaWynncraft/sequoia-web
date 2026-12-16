@@ -57,18 +57,12 @@ jobs:
           path: ~/.bun/install/cache
           key: ${{ runner.os }}-bun-${{ hashFiles('mise.lock', 'bun.lock') }}
           restore-keys: ${{ runner.os }}-bun-
-      - name: Install dependencies
-        run: mise run deps:web
-      - name: Audit lockfile
-        run: mise run check:lockfile
-      - name: Check dependency advisories
-        run: mise run check:advisories
-      - name: Check frontend
-        run: mise run check:web
+      # These tasks share deps:web. Keep the two SvelteKit syncs in separate steps.
+      - name: Audit dependencies and check frontend
+        run: "mise run check:lockfile ::: check:advisories ::: check:web"
       - name: Test frontend
-        run: mise run test:web
-      - name: Build frontend
-        run: mise run build:web
+        run: mise run --skip-deps test:web
+      # Frontend image builds the app from this checkout and exercises the result.
       - name: Save dependency cache from main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
