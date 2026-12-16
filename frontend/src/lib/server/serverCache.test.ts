@@ -64,15 +64,24 @@ afterEach(() => {
 afterAll(() => db.dispose());
 
 describe("persisted cache budget", () => {
-  it("keeps only the newest rows when more entries are written than the row budget", { timeout: 60_000 }, async () => {
-    const total = cache.CACHE_MAX_ROWS + 25;
-    for (let index = 0; index < total; index += 1) {
-      await resource(`player:${index}`).put(`profile ${index}`);
-    }
+  // Fill the table once, then cross the limit through the real write path.
+  async function fillRowBudget() {
+    await reader.execute({
+      sql: `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+            INSERT INTO api_cache (key, value, updated_at, bytes)
+            SELECT 'seed:' || i, '"x"', ? + i, 3 FROM n`,
+      args: [cache.CACHE_MAX_ROWS, Date.now() - 60_000 - cache.CACHE_MAX_ROWS],
+    });
+  }
+
+  it("keeps only the newest rows when more entries are written than the row budget", async () => {
+    await fillRowBudget();
+    await resource("player:new").put("profile");
 
     expect(await tableStats()).toMatchObject({ rows: cache.CACHE_MAX_ROWS });
-    expect(await hasKey(`player:${total - 1}`)).toBe(true);
-    expect(await hasKey("player:0")).toBe(false);
+    expect(await hasKey("player:new")).toBe(true);
+    expect(await hasKey("seed:1")).toBe(false);
+    expect(await hasKey("seed:2")).toBe(true);
   });
 
   it("evicts by size so the stored bytes never exceed the byte budget", { timeout: 60_000 }, async () => {
@@ -100,9 +109,10 @@ describe("persisted cache budget", () => {
     expect((await oversized.get(fetch)).data).toHaveLength(cache.CACHE_MAX_VALUE_BYTES + 1);
   });
 
-  it("stays inside both budgets with two connections writing one file concurrently", { timeout: 60_000 }, async () => {
+  it("stays inside both budgets with two connections writing one file concurrently", async () => {
     const other = await cacheBoundTo(await db.connect("cache.db"));
-    const perWriter = Math.ceil(cache.CACHE_MAX_ROWS / 2) + 50;
+    await fillRowBudget();
+    const perWriter = 8;
     const put = (module: CacheModule, key: string) =>
       module.createCachedResource({ key, freshMs: 1, staleMs: 1, load: unused, validate: isString }).put(key);
 
@@ -116,7 +126,7 @@ describe("persisted cache budget", () => {
     );
     expect(rows).toBe(cache.CACHE_MAX_ROWS);
     expect(bytes).toBeLessThanOrEqual(cache.CACHE_MAX_BYTES);
-    expect(writers.rows.map((row) => row.writer)).toEqual(["a", "b"]);
+    expect(writers.rows.map((row) => [row.writer, Number(row.rows)])).toEqual([["a", perWriter], ["b", perWriter]]);
     expect(await hasKey(`a:${perWriter - 1}`)).toBe(true);
     expect(await hasKey(`b:${perWriter - 1}`)).toBe(true);
   });
