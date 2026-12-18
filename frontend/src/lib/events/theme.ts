@@ -7,5 +7,7 @@ export function themeVars(theme: EventTheme): string {
     `--ev-accent:${theme.accent}`,
     `--ev-accent-2:${theme.accentSecondary}`,
     `--ev-star:${theme.star}`,
+    "--text-body:rgb(255 255 255 / 0.8)",
+    "--text-muted:rgb(255 255 255 / 0.58)",
   ].join(";");
 }

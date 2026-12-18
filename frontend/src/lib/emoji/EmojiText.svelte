@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { emojiUrl, splitEmoji } from "./catalog";
+  import Emoji from "./Emoji.svelte";
+  import { splitEmoji } from "./catalog";
 
   let { text }: { text: string } = $props();
 
@@ -7,13 +8,4 @@
 </script>
 
 <!-- Kept on one line: whitespace between the branches would render as stray spaces. -->
-{#each parts as part, index (index)}{#if part.type === "text"}{part.text}{:else}<img class="emoji" src={emojiUrl(part.name)} alt={`:${part.name}:`} title={`:${part.name}:`} />{/if}{/each}
-
-<style>
-  .emoji {
-    display: inline-block;
-    width: auto;
-    height: 1.35em;
-    vertical-align: -0.3em;
-  }
-</style>
+{#each parts as part, index (index)}{#if part.type === "text"}{part.text}{:else}<Emoji name={part.name} />{/if}{/each}
