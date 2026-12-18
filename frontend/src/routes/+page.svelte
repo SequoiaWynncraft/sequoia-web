@@ -331,34 +331,36 @@
 {#await data.latest then { events, posts }}
   {#if events.length > 0 || posts.length > 0}
     <section class="seq-latest" aria-label="Latest news, announcements and events">
-      <SectionHeading kicker="From the guild" style="margin-bottom:2.5rem">Latest</SectionHeading>
-      <div class="seq-latest-grid">
-        {#each events as event (event.slug)}
-          <a class="seq-latest-card focus-ring" href={`/events/${event.slug}`}>
-            <EventSky theme={event.theme}>
-              <div class="seq-latest-inner">
-                <span class="seq-latest-meta">
-                  {eventStatus(event, new Date()) === "live" ? "Live now" : "Starting soon"} · {formatWindow(event)}
-                </span>
-                <span class="seq-latest-title">{event.name}</span>
-                <span class="seq-latest-summary">{event.tagline}</span>
-              </div>
-            </EventSky>
-          </a>
-        {/each}
-        {#each posts as post (post.slug)}
-          <a class="seq-latest-card focus-ring" href={postHref(post)}>
-            <EventSky theme={post.theme}>
-              <div class="seq-latest-inner">
-                <span class="seq-latest-meta">
-                  {POST_FEEDS[post.feed].label} · <time datetime={post.date}>{formatPostDate(post.date)}</time>
-                </span>
-                <span class="seq-latest-title">{post.title}</span>
-                <span class="seq-latest-summary">{post.summary}</span>
-              </div>
-            </EventSky>
-          </a>
-        {/each}
+      <div class="seq-latest-wrap">
+        <SectionHeading kicker="From the guild" style="margin-bottom:2.5rem">Latest</SectionHeading>
+        <div class="seq-latest-grid">
+          {#each events as event (event.slug)}
+            <a class="seq-latest-card focus-ring" href={`/events/${event.slug}`}>
+              <EventSky theme={event.theme}>
+                <div class="seq-latest-inner">
+                  <span class="seq-latest-meta">
+                    {eventStatus(event, new Date()) === "live" ? "Live now" : "Starting soon"} · {formatWindow(event)}
+                  </span>
+                  <span class="seq-latest-title">{event.name}</span>
+                  <span class="seq-latest-summary">{event.tagline}</span>
+                </div>
+              </EventSky>
+            </a>
+          {/each}
+          {#each posts as post (post.slug)}
+            <a class="seq-latest-card focus-ring" href={postHref(post)}>
+              <EventSky theme={post.theme}>
+                <div class="seq-latest-inner">
+                  <span class="seq-latest-meta">
+                    {POST_FEEDS[post.feed].label} · <time datetime={post.date}>{formatPostDate(post.date)}</time>
+                  </span>
+                  <span class="seq-latest-title">{post.title}</span>
+                  <span class="seq-latest-summary">{post.summary}</span>
+                </div>
+              </EventSky>
+            </a>
+          {/each}
+        </div>
       </div>
     </section>
   {/if}
@@ -366,9 +368,13 @@
 
 <style>
   .seq-latest {
+    padding: 1rem 1.5rem 1.5rem;
+    background: var(--color-deep);
+  }
+
+  .seq-latest-wrap {
     max-width: 72rem;
     margin: 0 auto;
-    padding: 5rem 1.5rem 0;
   }
 
   .seq-latest-grid {
