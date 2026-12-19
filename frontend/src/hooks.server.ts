@@ -1,6 +1,7 @@
 import type { Handle, HandleServerError, ServerInit } from "@sveltejs/kit/hooks";
 
 import { legacyManageRedirect } from "#lib/manage/redirects.js";
+import { cardHead, crawlerPage } from "#lib/server/discordCards.js";
 import { closeDatabase } from "#lib/server/db.js";
 import { retireAllRooms } from "#lib/server/liveRolls.js";
 import { applySecurityHeaders } from "#lib/server/securityHeaders.js";
@@ -43,9 +44,12 @@ const handleRequest: Handle = async ({ event, resolve }) => {
     }
   }
 
+  const preview = cardHead(event.url);
+  response ??= crawlerPage(event.request, preview);
   response ??= await resolve(event, {
     transformPageChunk: ({ html }) =>
-      fillBrandPlaceholders(html.replace("%seq.theme%", parseThemeId(event.cookies.get(THEME_COOKIE)))),
+      fillBrandPlaceholders(html.replace("%seq.theme%", parseThemeId(event.cookies.get(THEME_COOKIE))))
+        .replace("%site.card%", () => preview),
   });
   response.headers.set("x-request-id", requestId);
   applySecurityHeaders(response.headers, event.url);
