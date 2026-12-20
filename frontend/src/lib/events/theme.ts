@@ -10,6 +10,7 @@ const MUTED_ALPHA = 0.58;
 const GLOW = 0.11;
 const TEXT_CONTRAST = 4.5;
 const NIGHT_SKY = 0.02;
+const CALM_SKY = 0.065;
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function themeVars(theme: EventTheme): string {
@@ -33,7 +34,8 @@ export function readableTheme(theme: EventTheme): EventTheme {
   for (let pass = 0; pass < 3; pass += 1) {
     const glow = accent;
     const night = (stop: Rgb) => luminance(stop) <= NIGHT_SKY && grounds([stop, stop], glow).every(textReads);
-    sky = [toward(sky[0], BLACK, night), toward(sky[1], BLACK, night)];
+    const settle = (stop: Rgb) => toward(toward(stop, grey(stop), calm), BLACK, night);
+    sky = [settle(sky[0]), settle(sky[1])];
     accent = lighten(accent, (colour) => grounds(sky, colour).every((ground) => reads(colour, ground)));
     accentSecondary = lighten(accentSecondary, (colour) =>
       grounds(sky, accent).every((ground) => reads(colour, ground)),
@@ -50,6 +52,24 @@ export function readableTheme(theme: EventTheme): EventTheme {
 function grounds(sky: readonly [Rgb, Rgb], glow: Rgb): Rgb[] {
   const stops = [0, 0.25, 0.5, 0.75, 1].map((at) => mix(sky[0], sky[1], at));
   return [...stops, ...stops.map((stop) => mix(stop, glow, GLOW)), SITE_ABYSS];
+}
+
+function calm(stop: Rgb): boolean {
+  return chroma(stop) <= CALM_SKY;
+}
+
+function grey(colour: Rgb): Rgb {
+  const light = luminance(colour);
+  const value = light <= 0.0031308 ? light * 12.92 : 1.055 * light ** (1 / 2.4) - 0.055;
+  return channels(() => value * 255);
+}
+
+function chroma(colour: Rgb): number {
+  const [r, g, b] = channels((index) => linear(colour[index]));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return Math.hypot(1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s);
 }
 
 function textReads(ground: Rgb): boolean {
@@ -85,11 +105,13 @@ export function contrast(a: Rgb, b: Rgb): number {
 }
 
 function luminance(colour: Rgb): number {
-  const [r, g, b] = channels((index) => {
-    const value = colour[index] / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
+  const [r, g, b] = channels((index) => linear(colour[index]));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function linear(channel: number): number {
+  const value = channel / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
 function mix(from: Rgb, to: Rgb, amount: number): Rgb {
