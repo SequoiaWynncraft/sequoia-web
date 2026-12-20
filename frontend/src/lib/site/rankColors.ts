@@ -9,6 +9,7 @@ const RANK_COLORS: Record<string, string> = {
   treant: "var(--color-enchant)",
   druid: "var(--color-xp)",
   dryad: "var(--color-diamond)",
+  dryite: "var(--color-diamond)",
   sprite: "var(--color-lapis)",
   sapling: "var(--color-emerald)",
   leafkin: "var(--color-text-dim)",
