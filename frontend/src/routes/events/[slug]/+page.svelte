@@ -69,7 +69,13 @@
     });
   });
 
-  const personalMilestones = $derived(event.personalMilestones ?? []);
+  const personalMilestones = $derived(
+    (event.personalMilestones ?? []).map((milestone) =>
+      milestone.leaf
+        ? { ...milestone, unlock: `${milestone.unlock} +${milestone.leaf.toLocaleString()} Leaf` }
+        : milestone,
+    ),
+  );
 
   const highestTier = (raids: number) =>
     personalMilestones.reduce<(typeof personalMilestones)[number] | null>(

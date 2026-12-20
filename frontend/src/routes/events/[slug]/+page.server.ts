@@ -1,13 +1,11 @@
 import type { PageServerLoad } from "./$types";
 
-import { eventChart, eventStatus } from "#lib/events/helpers.js";
-import { standingsUnit, type GuildEvent, type StandingsUnit } from "#lib/events/types.js";
+import { eventStatus } from "#lib/events/helpers.js";
+import type { StandingsUnit } from "#lib/events/types.js";
 import { eventTeaser, viewerEvent, type ViewerEvent } from "#lib/events/viewerEvent.js";
 import { canSeeEvent, resolveEventAudience, type Membership } from "#lib/server/eventVisibility.js";
 import { eventStore } from "#lib/server/eventStore.js";
-import { loadEventRaidCounts, sumCounts, type EventDayCount } from "#lib/server/eventActivity.js";
-import { loadGoalProgress } from "#lib/server/goalProgress.js";
-import { loadModRunCounts } from "#lib/server/modActivity.js";
+import { loadEventProgress, loadTrackerStandings, viewerStanding } from "#lib/server/eventProgress.js";
 import { raffleRollStore } from "#lib/server/raffleRolls.js";
 import {
   getLinkedRankProfiles,
@@ -15,16 +13,7 @@ import {
   type MemberRankEntry,
 } from "#lib/server/rankProfiles.js";
 import { requestError } from "#lib/server/requestError.js";
-import {
-  LEADERBOARD_UNAVAILABLE,
-  loadModLeaderboard,
-  loadRaidEvents,
-  loadTrackerLeaderboard,
-  sameUuid,
-  viewerLeaderboardError,
-  type LeaderboardResult,
-  type RaidLeaderboardEntry,
-} from "#lib/server/raidEventBoards.js";
+import { viewerLeaderboardError, type RaidLeaderboardEntry } from "#lib/server/raidEventBoards.js";
 import { getGuildStats } from "#lib/server/guildStats.js";
 import type { GuildMemberStats } from "#lib/api/guildStats.js";
 
@@ -96,28 +85,7 @@ export const load: PageServerLoad = async ({ fetch, locals, params, parent }) =>
     };
   }
 
-  const chart = eventChart(event);
-  let days: EventDayCount[] | null = null;
-  let progress: (number | null)[] = (event.goals ?? []).map(() => null);
-  if ((status === "live" || status === "ended") && event.startsAt) {
-    const windowTo = status === "ended" && event.endsAt ? event.endsAt : now.toISOString();
-    const window = { from: event.startsAt, to: windowTo };
-    const daysPromise = chart
-      ? chart.source === "raidRuns"
-        ? loadModRunCounts(fetch, { from: window.from, to: window.to, raid: chart.countRaid })
-        : loadEventRaidCounts(fetch, { ...window, countRaid: chart.countRaid }).catch(() => null)
-      : Promise.resolve(null);
-    const progressPromises = (event.goals ?? []).map((goal) => {
-      if (!goal.feed) return Promise.resolve(null);
-      const sameAsChart =
-        chart !== null &&
-        goal.feed === chart.source &&
-        (chart.countRaid ?? null) === (goal.countRaid ?? null);
-      if (sameAsChart) return daysPromise.then((shared) => (shared === null ? null : sumCounts(shared)));
-      return loadGoalProgress(fetch, goal, window);
-    });
-    [days, ...progress] = await Promise.all([daysPromise, ...progressPromises]);
-  }
+  const { chart, days, progress } = await loadEventProgress(fetch, event, now, "page");
 
   let standings: Standings | null = null;
   let viewerRaids: number | null = null;
@@ -152,11 +120,11 @@ export const load: PageServerLoad = async ({ fetch, locals, params, parent }) =>
         error: viewerLeaderboardError(result.error),
         unit,
       };
-      const mine = viewer
-        ? result.leaderboard.find((entry) => sameUuid(entry.player_uuid, viewer.minecraftUuid))
-        : undefined;
-      viewerRaids = result.error ? null : (mine?.raids ?? 0);
-      viewerPendingWars = result.error ? 0 : (mine?.pendingWars ?? 0);
+      if (viewer) {
+        const mine = viewerStanding(result, viewer.minecraftUuid);
+        viewerRaids = mine.count;
+        viewerPendingWars = mine.pendingWars;
+      }
     } else {
       standings = { state: membership };
     }
@@ -186,24 +154,3 @@ export const load: PageServerLoad = async ({ fetch, locals, params, parent }) =>
     spinningSlots,
   };
 };
-
-async function loadTrackerStandings(
-  fetchImpl: typeof fetch,
-  tracker: NonNullable<GuildEvent["tracker"]>,
-  roster: GuildMemberStats[] | null,
-): Promise<LeaderboardResult & { unit: StandingsUnit }> {
-  const tracked = (await loadRaidEvents(fetchImpl)).find((entry) => entry.id === tracker.eventId);
-  const tracking = tracked?.tracking ?? tracker.tracking;
-  const unit = standingsUnit(tracking);
-  if (tracking === "api") return { ...(await loadTrackerLeaderboard(fetchImpl, tracker.eventId)), unit };
-  if (!tracked || roster === null) {
-    return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE, unit };
-  }
-  const board = await loadModLeaderboard(
-    fetchImpl,
-    { starts_at: tracked.starts_at, ends_at: tracked.ends_at, raid: tracked.raid },
-    roster,
-    tracking,
-  );
-  return { ...board, unit };
-}

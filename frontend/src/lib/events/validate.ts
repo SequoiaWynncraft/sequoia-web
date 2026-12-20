@@ -358,11 +358,16 @@ function parsePersonalMilestones(raw: Record<string, unknown>): PersonalMileston
   const milestones = entries.map((entry, index) => {
     const name = entries.length === 1 ? "personal milestone" : `personal milestone ${index + 1}`;
     const milestone = asRecord(entry, name);
-    return {
+    const parsed: PersonalMilestone = {
       id: requiredText(milestone.id, `${name} id`, 64),
       at: parseCount(milestone.at, `${name} target`, 1),
       unlock: requiredText(milestone.unlock, `${name} unlock`, 120),
     };
+    if (milestone.leaf !== undefined) {
+      parsed.leaf = parseCount(milestone.leaf, `${name} Leaf`, 1);
+      if (parsed.leaf > 50_000) fail(`${name} cannot award more than 50,000 Leaf`);
+    }
+    return parsed;
   });
   if (milestones.length === 0) return undefined;
   const ids = new Set<string>();

@@ -29,6 +29,15 @@ const EVENT: GuildEvent = {
   ],
 };
 
+it("keeps a Leaf award on edit and removes it when cleared", () => {
+  const milestone = { id: "entry", at: 10, unlock: "Entry" };
+  const initial = { ...EVENT, personalMilestones: [{ ...milestone, leaf: 500 }] };
+  const draft = new EventDraft({ mode: "edit", initial });
+  expect(draft.draftEvent.personalMilestones).toEqual(initial.personalMilestones);
+  draft.personalMilestones[0].leaf = undefined;
+  expect(draft.draftEvent.personalMilestones).toEqual([milestone]);
+});
+
 describe("EventDraft raffle saved state", () => {
   it("tracks targets referenced by stored milestone eligibility rules", () => {
     const draft = new EventDraft({ mode: "edit", initial: EVENT });

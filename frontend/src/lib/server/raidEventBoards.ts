@@ -76,7 +76,9 @@ export async function loadTrackerLeaderboard(
       { headers, signal: AbortSignal.timeout(6000) },
     );
     if (!response.ok) return { leaderboard: [], error: await readError(response) };
-    const leaderboard = parseRows(await readJson<unknown>(response, []), parseLeaderboardEntry, "leaderboard row");
+    const body: unknown = await response.json();
+    if (!Array.isArray(body)) return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
+    const leaderboard = parseRows(body, parseLeaderboardEntry, "leaderboard row");
     return { leaderboard, error: null };
   } catch {
     return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
@@ -111,7 +113,8 @@ export async function loadModLeaderboardEntries(
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) return { entries: [], error: await readError(response) };
-    const body = await readJson<ModLeaderboardResponse>(response, { entries: [] });
+    const body = (await response.json()) as ModLeaderboardResponse;
+    if (!Array.isArray(body?.entries)) return { entries: [], error: LEADERBOARD_UNAVAILABLE };
     return { entries: body.entries, error: null };
   } catch {
     return { entries: [], error: LEADERBOARD_UNAVAILABLE };
@@ -142,7 +145,8 @@ export async function loadWarPointEntries(
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) return { entries: [], error: await readError(response) };
-    const body = await readJson<WarPointLeaderboardResponse>(response, { entries: [] });
+    const body = (await response.json()) as WarPointLeaderboardResponse;
+    if (!Array.isArray(body?.entries)) return { entries: [], error: LEADERBOARD_UNAVAILABLE };
     return {
       entries: body.entries.map((entry) => ({
         player_uuid: entry.player_uuid,

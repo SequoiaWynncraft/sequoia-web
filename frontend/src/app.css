@@ -485,11 +485,7 @@ textarea.seq-input {
   grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr) auto;
 }
 
-.seq-repeat-row-milestone {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) auto;
-  margin-bottom: 8px;
-}
-
+.seq-repeat-row-milestone,
 .seq-repeat-row-goal-milestone {
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr) auto;
   margin-bottom: 8px;

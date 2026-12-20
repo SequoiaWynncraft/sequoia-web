@@ -31,6 +31,16 @@
         maxlength="120"
         aria-label="Personal milestone unlock"
       />
+      <input
+        class="seq-input"
+        type="number"
+        min="1"
+        max="50000"
+        step="1"
+        placeholder="Leaf"
+        bind:value={milestone.leaf}
+        aria-label="Leaf reward (optional)"
+      />
       <button
         type="button"
         class="seq-row-remove focus-ring"
