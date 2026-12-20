@@ -27,8 +27,7 @@ export async function eventAwards(fetchImpl: typeof fetch, now: Date) {
       if (board.error !== null) return [];
 
       const seen = new Set<string>();
-      return board.leaderboard.flatMap(({ player_uuid, raids, pendingWars = 0 }) => {
-        if (pendingWars > 0) return [];
+      return board.leaderboard.flatMap(({ player_uuid, raids }) => {
         const playerUuid = canonicalUuid(player_uuid);
         if (!playerUuid || !Number.isFinite(raids)) return [];
         return personalMilestones.flatMap(({ id, at, unlock, leaf }) => {

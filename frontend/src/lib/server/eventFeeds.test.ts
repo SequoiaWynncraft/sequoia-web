@@ -169,10 +169,10 @@ it("awards only reached Leaf tiers to current members through day fourteen with 
   expect(await (await awards(dashed)).json()).toEqual(result);
 });
 
-it("refuses replacing a paid milestone after start but allows edits under its original id", async () => {
-  const save = (id: string) => {
+it("refuses replacing or clearing a Leaf reward after start but allows changing the amount", async () => {
+  const save = (id: string, leaf?: number) => {
     const personalMilestones = [
-      { id, at: 30, unlock: "Updated", leaf: 750 },
+      { id, at: 30, unlock: "Updated", leaf },
       { id: "silver", at: 50, unlock: "Silver", leaf: 1000 },
     ];
     const event = { ...live, slug: "draft", personalMilestones };
@@ -180,8 +180,9 @@ it("refuses replacing a paid milestone after start but allows edits under its or
     const request = new Request("https://seqwawa.test/manage/events/draft", { method: "POST", body });
     return actions.save({ request, params: { slug: "draft" } } as never);
   };
-  expect(await save("replacement")).toMatchObject({ status: 400 });
-  expect(await save("bronze")).toMatchObject({ saved: true });
+  expect(await save("replacement", 750)).toMatchObject({ status: 400 });
+  expect(await save("bronze")).toMatchObject({ status: 400 });
+  expect(await save("bronze", 750)).toMatchObject({ saved: true });
 });
 
 it("returns no personal progress on a failed board and retries on the next request", async () => {
@@ -219,18 +220,47 @@ it("does not pay from the saved tracking type when metadata is unavailable", asy
   expect(await (await awards(request)).json()).toEqual({ awards: [] });
 });
 
-it("holds back only members whose war points are pending", async () => {
+it("pays for priced war points even when another war has no price", async () => {
   const request = input("Bearer internal-test", undefined, (path) => {
     if (path === "/v1/raid-events") return Response.json([{ ...trackers[0], tracking: "wars" }]);
     if (path === "/internal/war-points/leaderboard") {
       return Response.json({
-        entries: entries.slice(0, 2).map((row, i) => ({
-          ...row, war_points: 25, war_count: 3, unavailable_war_count: i,
-        })),
+        entries: [{ ...entries[0], war_points: 25, war_count: 3, unavailable_war_count: 1 }],
       });
     }
   });
   expect(await (await awards(request)).json()).toMatchObject({
     awards: [{ event: "summer", playerUuid: members[0].uuid }],
   });
+});
+
+it.each(["api", "mod", "wars"])("isolates invalid %s boards and retries without caching zero", async (tracking) => {
+  const event = { ...live, slug: `invalid-${tracking}` };
+  const list = vi.spyOn(eventStore, "list").mockResolvedValue([{ event, published: true, updatedAt: now }]);
+  const feed = (reply: () => Response) => (path: string) => {
+    if (path === "/v1/raid-events") return Response.json([{ ...trackers[0], tracking }, trackers[1]]);
+    if (path.endsWith("/leaderboard") && !path.includes("/recent/")) return reply();
+  };
+  try {
+    const consumed = new Response("[]");
+    await consumed.text();
+    for (const broken of [
+      feed(() => consumed),
+      feed(() => new Response("{")),
+      feed(() => Response.json({})),
+      feed(() => Response.json({ entries: {} })),
+    ]) {
+      const result = await (await active(input("Bearer mod", undefined, broken))).json();
+      expect(result.events[0].you).toBeNull();
+      const paid = await (await awards(input("Bearer internal-test", undefined, broken))).json();
+      expect(paid).toMatchObject({ awards: [{ event: "recent" }] });
+    }
+    const healthy = feed(() => Response.json(tracking === "api" ? entries : {
+      entries: [{ ...entries[0], war_points: 25, war_count: 3, unavailable_war_count: 0 }],
+    }));
+    const retry = await (await active(input("Bearer mod", undefined, healthy))).json();
+    expect(retry.events[0].you).toMatchObject({ count: 25 });
+  } finally {
+    list.mockRestore();
+  }
 });
