@@ -7,6 +7,7 @@ import type { Viewer } from "#lib/site/viewer.js";
 import { loadEventProgress, loadTrackerStandings, viewerStanding } from "./eventProgress";
 import { eventStore, type StoredEvent } from "./eventStore";
 import { canSeeEvent, resolveEventAudience } from "./eventVisibility";
+import { canonicalUuid } from "./playerCard";
 
 const WEEK = 7 * 86_400_000;
 
@@ -78,7 +79,10 @@ export async function activeEvents(fetchImpl: typeof fetch, viewer: Viewer | nul
       const { event } = row;
       const cached = cachedEvent(fetchImpl, row, now);
       if (member && event.tracker && eventStatus(event, now) === "live") {
-        cached.board ??= loadTrackerStandings(fetchImpl, event.tracker, roster);
+        cached.board ??= loadTrackerStandings(fetchImpl, event.tracker, roster).then((board) => {
+          if (board.error !== null) delete cached.board;
+          return board;
+        });
       }
       const [shared, board] = await Promise.all([cached.shared, member ? cached.board : undefined]);
       const mine = viewer && board ? viewerStanding(board, viewer.minecraftUuid) : null;
@@ -86,7 +90,7 @@ export async function activeEvents(fetchImpl: typeof fetch, viewer: Viewer | nul
       return {
         ...shared,
         unit: board?.unit ?? standingsUnit(event.tracker?.tracking),
-        you: viewer
+        you: viewer && board?.error == null
           ? {
               count,
               rank: mine?.rank ?? null,
@@ -96,7 +100,7 @@ export async function activeEvents(fetchImpl: typeof fetch, viewer: Viewer | nul
             }
           : null,
         top: (board?.leaderboard ?? []).slice(0, 10).map(({ username, player_uuid, raids }) => ({
-          username, uuid: player_uuid, count: raids,
+          username, uuid: canonicalUuid(player_uuid) ?? player_uuid, count: raids,
         })),
       };
     }),

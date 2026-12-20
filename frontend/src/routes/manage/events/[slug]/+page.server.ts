@@ -70,6 +70,12 @@ export const actions: Actions = {
     }
     const regrafted = parseGuildEvent(payload.event);
     if (!regrafted.ok) return fail(400, { error: regrafted.error });
+    if (stored.event.startsAt && Date.parse(stored.event.startsAt) <= Date.now()) {
+      const retained = new Set(regrafted.event.personalMilestones?.map((tier) => tier.id));
+      if (stored.event.personalMilestones?.some((tier) => tier.leaf && !retained.has(tier.id))) {
+        return fail(400, { error: "A milestone that pays Leaf can't be removed after the event starts." });
+      }
+    }
     const newUpdatedAt = await eventStore.update(regrafted.event, {
       published: payload.published,
       ifUpdatedAt: stored.updatedAt,

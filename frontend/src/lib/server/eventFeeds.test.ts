@@ -6,6 +6,7 @@ import type { GuildEvent } from "#lib/events/types.js";
 import { eventStore } from "./eventStore";
 import { GET as active } from "../../routes/api/events/active/+server";
 import { GET as awards } from "../../routes/internal/v1/events/awards/+server";
+import { actions } from "../../routes/manage/events/[slug]/+page.server";
 
 vi.mock("$app/env/private", () => ({
   SEQUOIA_BACKEND_INTERNAL_TOKEN: "internal-test",
@@ -14,6 +15,8 @@ vi.mock("$app/env/private", () => ({
   SEQUOIA_WEB_BACKEND_URL: "https://tracker.test",
 }));
 vi.mock("./db", () => ({ database: async () => db }));
+vi.mock("./eventManagers", () => ({ requireEventManager: async () => ({}) }));
+vi.mock("./auditLog", () => ({ recordAudit: async () => true }));
 vi.mock("./guildStats", () => ({ getGuildStats: async () => ({ stale: false, members }) }));
 vi.mock("./rankProfiles", () => ({
   getLinkedRankProfilesResult: async () => ({ stale: false, data: { source: {}, profiles: [] } }),
@@ -56,7 +59,9 @@ beforeAll(async () => {
   vi.setSystemTime(now);
   await eventStore.insert(live, { published: true });
   await eventStore.insert({ ...live, slug: "draft" }, { published: false });
-  await eventStore.insert({ ...live, slug: "recent", endsAt: date(-14) }, { published: true });
+  await eventStore.insert({
+    ...live, slug: "recent", endsAt: date(-14), tracker: { eventId: "recent", tracking: "api" },
+  }, { published: true });
   await eventStore.insert({ ...live, slug: "old", endsAt: date(-15) }, { published: true });
   await eventStore.insert({ ...live, slug: "later", startsAt: date(8) }, { published: true });
   await eventStore.insert({
@@ -69,6 +74,10 @@ afterAll(() => {
   db.close();
 });
 
+const trackers = ["summer", "recent"].map((id) => ({
+  id, slug: id, name: id, starts_at: live.startsAt, ends_at: live.endsAt, tracking: "api",
+}));
+
 const upstream = vi.fn<typeof fetch>(async (url, init) => {
   const path = new URL(String(url)).pathname;
   if (path === "/auth/web/me") {
@@ -79,18 +88,18 @@ const upstream = vi.fn<typeof fetch>(async (url, init) => {
   if (path === "/internal/mod-raids/daily") {
     return Response.json({ days: [{ day: "2026-07-19", runs: 32 }, { day: "2026-07-20", runs: 10 }] });
   }
-  if (path === "/v1/raid-events") return Response.json([]);
-  if (path === "/v1/raid-events/summer/leaderboard") {
+  if (path === "/v1/raid-events") return Response.json(trackers);
+  if (path === "/v1/raid-events/summer/leaderboard" || path === "/v1/raid-events/recent/leaderboard") {
     return Response.json([...entries, { ...entries[0], player_uuid: "bbbbbbbb-0000-4000-8000-000000000001" }]);
   }
   throw new Error("Unexpected upstream request");
 });
 
-function input(authorization?: string, session?: string) {
+function input(authorization?: string, session?: string, override?: (path: string) => Response | undefined) {
   return {
     request: new Request("https://seqwawa.test/", { headers: authorization ? { authorization } : {} }),
     cookies: { get: (name: string) => name === "seq_session" ? session : undefined },
-    fetch: upstream,
+    fetch: (url: string, init?: RequestInit) => override?.(new URL(url).pathname) ?? upstream(url, init),
   } as never;
 }
 
@@ -120,7 +129,7 @@ it("shares the live tracker for thirty seconds but resolves the viewer on each r
         { id: "silver", at: 50, unlock: "Silver", leaf: 1000, reached: false },
       ],
     },
-    top: entries.slice(0, 10).map((row) => ({ username: row.username, uuid: row.player_uuid, count: row.raids })),
+    top: entries.slice(0, 10).map((row, i) => ({ username: row.username, uuid: members[i].uuid, count: row.raids })),
   });
   const site = await (await active(input(undefined, "site"))).json();
   expect(site.events.find((row: GuildEvent) => row.slug === "summer").you).toMatchObject({ count: 15, rank: 11 });
@@ -154,6 +163,74 @@ it("awards only reached Leaf tiers to current members through day fourteen with 
     awardId: `event:${event}:bronze:${playerUuid}`, playerUuid, leaf: 500, event,
     eventName: "Summer", milestone: "Bronze", at: 25,
   }))));
-  entries[0].player_uuid = playerUuid;
-  expect(await read()).toEqual(result);
+  const dashed = input("Bearer internal-test", undefined, (path) =>
+    path.endsWith("/leaderboard") ? Response.json([{ ...entries[0], player_uuid: playerUuid }]) : undefined,
+  );
+  expect(await (await awards(dashed)).json()).toEqual(result);
+});
+
+it("refuses replacing a paid milestone after start but allows edits under its original id", async () => {
+  const save = (id: string) => {
+    const personalMilestones = [
+      { id, at: 30, unlock: "Updated", leaf: 750 },
+      { id: "silver", at: 50, unlock: "Silver", leaf: 1000 },
+    ];
+    const event = { ...live, slug: "draft", personalMilestones };
+    const body = new URLSearchParams({ payload: JSON.stringify({ event }), baseUpdatedAt: String(now) });
+    const request = new Request("https://seqwawa.test/manage/events/draft", { method: "POST", body });
+    return actions.save({ request, params: { slug: "draft" } } as never);
+  };
+  expect(await save("replacement")).toMatchObject({ status: 400 });
+  expect(await save("bronze")).toMatchObject({ saved: true });
+});
+
+it("returns no personal progress on a failed board and retries on the next request", async () => {
+  vi.setSystemTime(now + 60_000);
+  try {
+    const failed = input("Bearer mod", undefined, (path) =>
+      path.endsWith("/leaderboard") ? new Response(null, { status: 503 }) : undefined,
+    );
+    const first = await (await active(failed)).json();
+    expect(first.events.find((row: GuildEvent) => row.slug === "summer").you).toBeNull();
+    const retry = await (await active(input("Bearer mod"))).json();
+    expect(retry.events.find((row: GuildEvent) => row.slug === "summer").you).toMatchObject({ count: 25 });
+  } finally {
+    vi.setSystemTime(now);
+  }
+});
+
+it("uses dashed lowercase UUIDs in the top ten even for compact tracker IDs", async () => {
+  const { events } = await (await active(input("Bearer mod"))).json();
+  const top = events.find((row: GuildEvent) => row.slug === "summer").top;
+  expect(top[0].uuid).toBe(members[0].uuid);
+});
+
+it("still lists awards for the healthy tracker when another board fails", async () => {
+  const request = input("Bearer internal-test", undefined, (path) =>
+    path === "/v1/raid-events/recent/leaderboard" ? new Response(null, { status: 503 }) : undefined,
+  );
+  expect(await (await awards(request)).json()).toMatchObject({ awards: [{ event: "summer" }] });
+});
+
+it("does not pay from the saved tracking type when metadata is unavailable", async () => {
+  const request = input("Bearer internal-test", undefined, (path) =>
+    path === "/v1/raid-events" ? new Response(null, { status: 503 }) : undefined,
+  );
+  expect(await (await awards(request)).json()).toEqual({ awards: [] });
+});
+
+it("holds back only members whose war points are pending", async () => {
+  const request = input("Bearer internal-test", undefined, (path) => {
+    if (path === "/v1/raid-events") return Response.json([{ ...trackers[0], tracking: "wars" }]);
+    if (path === "/internal/war-points/leaderboard") {
+      return Response.json({
+        entries: entries.slice(0, 2).map((row, i) => ({
+          ...row, war_points: 25, war_count: 3, unavailable_war_count: i,
+        })),
+      });
+    }
+  });
+  expect(await (await awards(request)).json()).toMatchObject({
+    awards: [{ event: "summer", playerUuid: members[0].uuid }],
+  });
 });
