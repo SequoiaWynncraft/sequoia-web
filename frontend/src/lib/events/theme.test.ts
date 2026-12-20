@@ -11,6 +11,13 @@ const SAVIOUR: EventTheme = {
   star: "#f5c542",
 };
 
+const NIGHT_AND_LIGHT: EventTheme = {
+  sky: ["#0e0f22", "#1c1a3c"],
+  accent: "#f5c542",
+  accentSecondary: "#ffe7a3",
+  star: "#fde7a0",
+};
+
 const WHITE = toRgb("#ffffff");
 
 function mutedText(ground: string): number {
@@ -20,8 +27,20 @@ function mutedText(ground: string): number {
 }
 
 describe("readableTheme", () => {
-  it("leaves every preset as picked", () => {
+  it("leaves every preset and the night-and-light sky as picked", () => {
     for (const preset of SKY_PRESETS) expect(readableTheme(preset.theme)).toEqual(preset.theme);
+    expect(readableTheme(NIGHT_AND_LIGHT)).toEqual(NIGHT_AND_LIGHT);
+  });
+
+  it("calms a dark but saturated sky without changing its hue family", () => {
+    const saturated: EventTheme = { ...SAVIOUR, sky: ["#4c110e", "#471802"] };
+    const shown = readableTheme(saturated);
+    for (const [picked, drawn] of [[saturated.sky[0], shown.sky[0]], [saturated.sky[1], shown.sky[1]]]) {
+      const [pr, pg, pb] = toRgb(picked);
+      const [dr, dg, db] = toRgb(drawn);
+      expect(dr - Math.max(dg, db)).toBeLessThan(pr - Math.max(pg, pb));
+      expect(dr).toBeGreaterThanOrEqual(Math.max(dg, db));
+    }
   });
 
   it("darkens a bright sky and lifts accents until text reads at 4.5:1", () => {
