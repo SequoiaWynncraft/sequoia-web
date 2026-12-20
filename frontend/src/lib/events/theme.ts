@@ -62,7 +62,7 @@ function reads(text: Rgb, ground: Rgb): boolean {
 
 function lighten(colour: Rgb, ok: (colour: Rgb) => boolean): Rgb {
   const peak = Math.max(...colour, 1);
-  const brightest = channels((index) => (colour[index] * 255) / peak);
+  const brightest = channels((index) => Math.round((colour[index] * 255) / peak));
   const brighter = toward(colour, brightest, ok);
   return ok(brighter) ? brighter : toward(brightest, WHITE, ok);
 }

@@ -40,6 +40,16 @@ describe("readableTheme", () => {
     for (const stop of shown.sky) expect(contrast(WHITE, toRgb(stop))).toBeGreaterThan(12);
   });
 
+  it("always draws whole hex colours", () => {
+    const shown = readableTheme({
+      sky: ["#491539", "#9ccb45"],
+      accent: "#d23acc",
+      accentSecondary: "#8f60b9",
+      star: "#ffffff",
+    });
+    for (const colour of [...shown.sky, shown.accent, shown.accentSecondary]) expect(colour).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
   it("is stable when applied again", () => {
     const once = readableTheme(SAVIOUR);
     expect(readableTheme(once)).toEqual(once);
