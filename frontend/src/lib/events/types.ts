@@ -33,6 +33,7 @@ export interface GoalMilestone {
 }
 
 export interface PersonalMilestone {
+  leaf?: number;
   id: string;
   at: number;
   unlock: string;

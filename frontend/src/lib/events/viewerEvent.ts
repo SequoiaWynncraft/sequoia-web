@@ -134,7 +134,7 @@ function viewerGoal(goal: EventGoal): ViewerEventGoal {
 }
 
 function viewerPersonalMilestone(milestone: PersonalMilestone): PersonalMilestone {
-  return { id: milestone.id, at: milestone.at, unlock: milestone.unlock };
+  return defined({ id: milestone.id, at: milestone.at, unlock: milestone.unlock, leaf: milestone.leaf });
 }
 
 function viewerPrize(entry: PrizeEntry): PrizeEntry {

@@ -42,6 +42,7 @@ export interface GoalRow {
 }
 
 export interface PersonalMilestoneRow {
+  leaf: string | number | null | undefined;
   id: string;
   key: number;
   at: string | number | null | undefined;
@@ -304,6 +305,7 @@ export class EventDraft {
     this.personalMilestones =
       initial?.personalMilestones?.map((milestone) => ({
         id: milestone.id,
+        leaf: milestone.leaf ?? "",
         key: this.nextRowId++,
         at: milestone.at,
         unlock: milestone.unlock,
@@ -359,7 +361,7 @@ export class EventDraft {
   }
 
   newPersonalMilestoneRow(): PersonalMilestoneRow {
-    return { id: crypto.randomUUID(), key: this.nextRowId++, at: "", unlock: "" };
+    return { id: crypto.randomUUID(), key: this.nextRowId++, at: "", unlock: "", leaf: "" };
   }
 
   newRaffleRow(): RaffleRow {
@@ -681,8 +683,13 @@ export class EventDraft {
       });
     }
     const filledMilestones = this.personalMilestones
-      .filter((row) => hasCount(row.at) || row.unlock.trim())
-      .map((row) => ({ id: row.id, at: toCount(row.at), unlock: row.unlock }));
+      .filter((row) => hasCount(row.at) || row.unlock.trim() || hasCount(row.leaf))
+      .map((row) => ({
+        id: row.id,
+        at: toCount(row.at),
+        unlock: row.unlock,
+        ...(hasCount(row.leaf) ? { leaf: toCount(row.leaf) } : {}),
+      }));
     if (filledMilestones.length > 0) event.personalMilestones = filledMilestones;
     if (this.chartSource === "off") event.activity = { source: "none" };
     else if (this.chartSource !== "goal") {
@@ -975,6 +982,7 @@ export class EventDraft {
         id: text(record.id) || crypto.randomUUID(),
         key: this.nextRowId++,
         at: count(record.at),
+        leaf: count(record.leaf),
         unlock: text(record.unlock),
       };
     });

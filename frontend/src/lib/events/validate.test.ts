@@ -22,6 +22,19 @@ function expectError(value: unknown, fragment: string) {
 }
 
 describe("parseGuildEvent", () => {
+  const personal = { id: "bronze", at: 25, unlock: "Bronze" };
+
+  it.each([undefined, 1, 50_000])("accepts a personal milestone with Leaf %s", (leaf) => {
+    const personalMilestones = [leaf === undefined ? personal : { ...personal, leaf }];
+    expect(parseGuildEvent({ ...VALID, personalMilestones })).toMatchObject({
+      ok: true, event: { personalMilestones },
+    });
+  });
+
+  it.each([0, -1, 1.5, 50_001, "500", null])("rejects a Leaf amount of %s", (leaf) => {
+    expect(parseGuildEvent({ ...VALID, personalMilestones: [{ ...personal, leaf }] }).ok).toBe(false);
+  });
+
   it("accepts a fully populated event, only normalizing instants", () => {
     const event = {
       ...VALID,
