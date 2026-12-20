@@ -5,10 +5,12 @@
   import EventSky from "#lib/events/components/EventSky.svelte";
   import GoalMeter from "#lib/events/components/GoalMeter.svelte";
   import { raidIconUrl } from "#lib/events/raidIcons.js";
+  import { readableTheme } from "#lib/events/theme.js";
 
   import { EDITOR_KEY, EventDraft } from "./draft.svelte";
 
   const draft = getContext<EventDraft>(EDITOR_KEY);
+  const shown = $derived(readableTheme(draft.theme));
 </script>
 
 <div>
@@ -18,11 +20,11 @@
       {#if draft.iconFile && draft.iconPlacements.includes("hero")}
         <img class="evf-preview-icon" src={raidIconUrl(draft.iconFile)} alt="" />
       {:else}
-        <span class="evf-preview-spark" style="color: {draft.accent}" aria-hidden="true">✦</span>
+        <span class="evf-preview-spark" style="color: {shown.accent}" aria-hidden="true">✦</span>
       {/if}
       <span
         class="evf-preview-name"
-        style="background-image: linear-gradient(90deg, {draft.accent}, {draft.accentSecondary})"
+        style="background-image: linear-gradient(90deg, {shown.accent}, {shown.accentSecondary})"
       >
         {draft.name || "Event name"}
       </span>
@@ -39,7 +41,7 @@
   {#if draft.previewGoals.length > 0}
     <div
       class="evf-goal-preview"
-      style="--ev-accent: {draft.accent}; --ev-accent-2: {draft.accentSecondary}"
+      style="--ev-accent: {shown.accent}; --ev-accent-2: {shown.accentSecondary}"
     >
       <SectionLabel>Goal preview</SectionLabel>
       {#each draft.previewGoals as goal, index (index)}

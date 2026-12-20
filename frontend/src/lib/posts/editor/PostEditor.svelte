@@ -18,7 +18,8 @@
   import Toggle from "#lib/design-system/components/forms/Toggle.svelte";
   import EmojiPicker from "#lib/emoji/EmojiPicker.svelte";
   import EventSky from "#lib/events/components/EventSky.svelte";
-  import { themeVars } from "#lib/events/theme.js";
+  import ReadableSkyNote from "#lib/events/components/ReadableSkyNote.svelte";
+  import { readableTheme, themeVars } from "#lib/events/theme.js";
   import type { PostFormContext } from "#lib/server/postFormContext.js";
 
   import { POST_BRANCHES, POST_TIER_LABELS, audienceChip, postStatus } from "../audience";
@@ -61,6 +62,7 @@
   };
 
   const draft = untrack(() => new PostDraft({ mode, initial, initialPublished, initialUpdatedAt, initialFeed }));
+  const shown = $derived(readableTheme(draft.theme));
 
   let bodyInput = $state<HTMLTextAreaElement>();
   let deleteForm = $state<HTMLFormElement>();
@@ -82,7 +84,7 @@
         <div class="pe-band">
           <span
             class="pe-band-name"
-            style="background-image: linear-gradient(90deg, {draft.accent}, {draft.accentSecondary})"
+            style="background-image: linear-gradient(90deg, {shown.accent}, {shown.accentSecondary})"
           >
             {draft.title || "Post title"}
           </span>
@@ -294,6 +296,7 @@
             </span>
           </Field>
         </div>
+        <ReadableSkyNote theme={draft.theme} apply={(theme) => draft.applyTheme(theme)} />
       </FormSection>
 
       <FormSection

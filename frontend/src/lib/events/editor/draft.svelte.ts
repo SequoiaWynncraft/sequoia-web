@@ -629,6 +629,13 @@ export class EventDraft {
     star: this.star,
   });
 
+  applyTheme(theme: EventTheme) {
+    [this.skyTop, this.skyBottom] = theme.sky;
+    this.accent = theme.accent;
+    this.accentSecondary = theme.accentSecondary;
+    this.star = theme.star;
+  }
+
   readonly draftEvent = $derived.by(() => {
     const event: Record<string, unknown> = {
       slug: this.slug.trim(),
