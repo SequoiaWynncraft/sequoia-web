@@ -323,6 +323,7 @@
   }
 
   .daily-value {
+    pointer-events: none;
     fill: var(--text-body, var(--color-text-primary));
     font-family: var(--font-data);
     font-size: 0.6875rem;
