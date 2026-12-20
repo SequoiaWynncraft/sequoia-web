@@ -30,7 +30,9 @@
   const GAP = 2;
   const AXIS = 18;
   const WEEKLY_THRESHOLD = 112;
-  const AXIS_ROOM = 48;
+  const AXIS_CHAR = 6.2;
+  const VALUE_CHAR = 6.8;
+  const LABEL_GAP = 8;
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   let width = $state(0);
@@ -109,23 +111,80 @@
   let hovered = $state<Rendered | null>(null);
 
   const axisStep = $derived(Math.max(1, Math.ceil(rendered.length / 7)));
-  const currentIndex = $derived(rendered.findIndex((bucket) => bucket.current));
+  interface Label {
+    key: string;
+    x: number;
+    y: number;
+    text: string;
+    current: boolean;
+  }
 
-  function axisLabelled(index: number): boolean {
+  interface Candidate {
+    key: string;
+    centre: number;
+    y: number;
+    text: string;
+    current: boolean;
+  }
+
+  function place(candidates: Candidate[], perChar: number): Label[] {
+    const placed: (Label & { left: number; right: number })[] = [];
+    for (const candidate of candidates) {
+      if (placed.some((label) => label.key === candidate.key)) continue;
+      const half = (candidate.text.length * perChar) / 2;
+      const x = Math.min(Math.max(candidate.centre, half), width - half);
+      const left = x - half;
+      const right = x + half;
+      const clash = placed.some(
+        (label) =>
+          Math.abs(label.y - candidate.y) < 12 && left < label.right + LABEL_GAP && right + LABEL_GAP > label.left,
+      );
+      if (!clash) placed.push({ ...candidate, x, left, right });
+    }
+    return placed;
+  }
+
+  const axisLabels: Label[] = $derived.by(() => {
+    if (rendered.length === 0) return [];
     const last = rendered.length - 1;
-    const near = (other: number) => other >= 0 && other !== index && Math.abs(rendered[index].x - rendered[other].x) < AXIS_ROOM;
-    if (index === currentIndex) return true;
-    if (near(currentIndex)) return false;
-    if (index === last) return true;
-    return index % axisStep === 0 && !near(last);
-  }
+    const order = [
+      rendered.findIndex((bucket) => bucket.current),
+      0,
+      last,
+      ...rendered.map((_, index) => index).filter((index) => index % axisStep === 0),
+    ].filter((index) => index >= 0);
+    return place(
+      order.map((index) => {
+        const bucket = rendered[index];
+        return {
+          key: bucket.day,
+          centre: bucket.x + bucket.width / 2,
+          y: height - 4,
+          text: bucket.current ? "Today" : shortDay(bucket.day),
+          current: bucket.current,
+        };
+      }),
+      AXIS_CHAR,
+    );
+  });
 
-  function axisAnchor(index: number): { x: number; anchor: "start" | "middle" | "end" } {
-    const bucket = rendered[index];
-    if (index === 0) return { x: bucket.x, anchor: "start" };
-    if (index === rendered.length - 1) return { x: bucket.x + bucket.width, anchor: "end" };
-    return { x: bucket.x + bucket.width / 2, anchor: "middle" };
-  }
+  const valueLabels: Label[] = $derived.by(() => {
+    if (!labels) return [];
+    const shown = [
+      ...rendered.filter((bucket) => bucket.peak && bucket.value > 0),
+      ...rendered.filter((bucket) => bucket.current),
+    ];
+    return place(
+      shown.map((bucket) => ({
+        key: bucket.day,
+        centre: bucket.x + bucket.width / 2,
+        y: bucket.y - 6,
+        text: formatValue(bucket.value),
+        current: bucket.current,
+      })),
+      VALUE_CHAR,
+    );
+  });
 
   function isoDay(ms: number): string {
     return new Date(ms).toISOString().slice(0, 10);
@@ -183,27 +242,16 @@
             {#if bucket.peak && bucket.value > 0}
               <rect class="daily-cap" x={bucket.x} y={bucket.y} width={bucket.width} height="3" />
             {/if}
-            {#if labels && (bucket.peak || bucket.current) && bucket.value > 0}
-              <text class="daily-value" x={bucket.x + bucket.width / 2} y={bucket.y - 6} text-anchor="middle">
-                {formatValue(bucket.value)}
-              </text>
-            {/if}
           </g>
         {/each}
         <rect class="daily-base" x="0" y={plotHeight} {width} height="1" />
-        {#each rendered as bucket, index (bucket.day)}
-          {#if axisLabelled(index)}
-            {@const place = axisAnchor(index)}
-            <text
-              class="daily-axis"
-              class:daily-axis-current={bucket.current}
-              x={place.x}
-              y={height - 4}
-              text-anchor={place.anchor}
-            >
-              {bucket.current && !weekly ? "Today" : shortDay(bucket.day)}
-            </text>
-          {/if}
+        {#each valueLabels as label (label.key)}
+          <text class="daily-value" x={label.x} y={label.y} text-anchor="middle">{label.text}</text>
+        {/each}
+        {#each axisLabels as label (label.key)}
+          <text class="daily-axis" class:daily-axis-current={label.current} x={label.x} y={label.y} text-anchor="middle">
+            {label.text}
+          </text>
         {/each}
       </svg>
       {#if hovered}
