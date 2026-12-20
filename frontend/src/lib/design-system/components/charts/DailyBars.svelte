@@ -10,6 +10,8 @@
     height = 180,
     decimals = 0,
     caption = null,
+    today = null,
+    labels = false,
   }: {
     /** Sparse day → value pairs; days inside [from, to] without a point count as zero. */
     points: { day: string; value: number }[];
@@ -21,11 +23,14 @@
     height?: number;
     decimals?: number;
     caption?: string | null;
+    today?: string | null;
+    labels?: boolean;
   } = $props();
 
   const GAP = 2;
   const AXIS = 18;
   const WEEKLY_THRESHOLD = 112;
+  const AXIS_ROOM = 48;
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   let width = $state(0);
@@ -35,6 +40,8 @@
     day: string;
     days: number;
     value: number;
+    future: boolean;
+    current: boolean;
   }
 
   const buckets: Bucket[] = $derived.by(() => {
@@ -52,7 +59,15 @@
       for (let i = 0; i < days; i += 1) {
         value += byDay.get(isoDay(start + (offset + i) * DAY_MS)) ?? 0;
       }
-      result.push({ day: isoDay(start + offset * DAY_MS), days, value });
+      const day = isoDay(start + offset * DAY_MS);
+      const last = isoDay(start + (offset + days - 1) * DAY_MS);
+      result.push({
+        day,
+        days,
+        value,
+        future: today !== null && day > today,
+        current: today !== null && day <= today && today <= last,
+      });
     }
     return result;
   });
@@ -69,20 +84,24 @@
 
   const rendered: Rendered[] = $derived.by(() => {
     if (width <= 0 || buckets.length === 0) return [];
-    const max = Math.max(...buckets.map((bucket) => bucket.value));
+    const max = Math.max(...buckets.filter((bucket) => !bucket.future).map((bucket) => bucket.value));
     if (max <= 0) return [];
     const slot = width / buckets.length;
-    const barWidth = Math.max(2, Math.min(28, Math.floor(slot - GAP)));
+    const barWidth = Math.max(2, Math.floor(Math.min(slot - GAP, 48, Math.max(28, slot * 0.6))));
+    const headroom = labels ? 18 : 12;
     return buckets.map((bucket, index) => {
-      const barHeight =
-        bucket.value <= 0 ? 1 : Math.max(2, Math.round((bucket.value / max) * (plotHeight - 12)));
+      const barHeight = bucket.future
+        ? 2
+        : bucket.value <= 0
+          ? 1
+          : Math.max(2, Math.round((bucket.value / max) * (plotHeight - headroom)));
       return {
         ...bucket,
         x: Math.round(index * slot + (slot - barWidth) / 2),
         y: plotHeight - barHeight,
         width: barWidth,
         height: barHeight,
-        peak: bucket.value === max,
+        peak: !bucket.future && bucket.value === max,
       };
     });
   });
@@ -90,6 +109,23 @@
   let hovered = $state<Rendered | null>(null);
 
   const axisStep = $derived(Math.max(1, Math.ceil(rendered.length / 7)));
+  const currentIndex = $derived(rendered.findIndex((bucket) => bucket.current));
+
+  function axisLabelled(index: number): boolean {
+    const last = rendered.length - 1;
+    const near = (other: number) => other >= 0 && other !== index && Math.abs(rendered[index].x - rendered[other].x) < AXIS_ROOM;
+    if (index === currentIndex) return true;
+    if (near(currentIndex)) return false;
+    if (index === last) return true;
+    return index % axisStep === 0 && !near(last);
+  }
+
+  function axisAnchor(index: number): { x: number; anchor: "start" | "middle" | "end" } {
+    const bucket = rendered[index];
+    if (index === 0) return { x: bucket.x, anchor: "start" };
+    if (index === rendered.length - 1) return { x: bucket.x + bucket.width, anchor: "end" };
+    return { x: bucket.x + bucket.width / 2, anchor: "middle" };
+  }
 
   function isoDay(ms: number): string {
     return new Date(ms).toISOString().slice(0, 10);
@@ -118,7 +154,7 @@
     return `${value.toLocaleString(undefined, { maximumFractionDigits: decimals })}${unit}`;
   }
 
-  const newestFirst = $derived([...buckets].reverse());
+  const newestFirst = $derived(buckets.filter((bucket) => !bucket.future).reverse());
   const period = $derived(weekly ? "week" : "day");
 </script>
 
@@ -137,21 +173,35 @@
           <g
             class="daily-col"
             class:daily-col-peak={bucket.peak}
+            class:daily-col-future={bucket.future}
             class:daily-col-hovered={hovered === bucket}
             role="presentation"
-            onmouseenter={() => (hovered = bucket)}
+            onmouseenter={() => (hovered = bucket.future ? null : bucket)}
           >
             <rect class="daily-hit" x={bucket.x - GAP / 2} y="0" width={bucket.width + GAP} height={plotHeight} />
             <rect class="daily-bar" x={bucket.x} y={bucket.y} width={bucket.width} height={bucket.height} />
             {#if bucket.peak && bucket.value > 0}
               <rect class="daily-cap" x={bucket.x} y={bucket.y} width={bucket.width} height="3" />
             {/if}
+            {#if labels && (bucket.peak || bucket.current) && bucket.value > 0}
+              <text class="daily-value" x={bucket.x + bucket.width / 2} y={bucket.y - 6} text-anchor="middle">
+                {formatValue(bucket.value)}
+              </text>
+            {/if}
           </g>
         {/each}
+        <rect class="daily-base" x="0" y={plotHeight} {width} height="1" />
         {#each rendered as bucket, index (bucket.day)}
-          {#if index % axisStep === 0 || index === rendered.length - 1}
-            <text class="daily-axis" x={bucket.x + bucket.width / 2} y={height - 4} text-anchor="middle">
-              {shortDay(bucket.day)}
+          {#if axisLabelled(index)}
+            {@const place = axisAnchor(index)}
+            <text
+              class="daily-axis"
+              class:daily-axis-current={bucket.current}
+              x={place.x}
+              y={height - 4}
+              text-anchor={place.anchor}
+            >
+              {bucket.current && !weekly ? "Today" : shortDay(bucket.day)}
             </text>
           {/if}
         {/each}
@@ -216,6 +266,21 @@
     fill: var(--color-gold-dark);
   }
 
+  .daily-col-future .daily-bar {
+    fill: var(--color-border-subtle);
+  }
+
+  .daily-base {
+    fill: var(--color-border-subtle);
+  }
+
+  .daily-value {
+    fill: var(--text-body, var(--color-text-primary));
+    font-family: var(--font-data);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
   .daily-cap {
     fill: var(--color-gold-light);
   }
@@ -233,6 +298,10 @@
     font-family: var(--font-display);
     font-size: 0.625rem;
     letter-spacing: 0.04em;
+  }
+
+  .daily-axis-current {
+    fill: var(--text-body, var(--color-text-primary));
   }
 
   .daily-empty {
