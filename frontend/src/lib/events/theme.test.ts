@@ -32,9 +32,10 @@ describe("readableTheme", () => {
     expect(readableTheme(NIGHT_AND_LIGHT)).toEqual(NIGHT_AND_LIGHT);
   });
 
-  it("calms a saturated sky without changing its hue family", () => {
-    const shown = readableTheme(SAVIOUR);
-    for (const [picked, drawn] of [[SAVIOUR.sky[0], shown.sky[0]], [SAVIOUR.sky[1], shown.sky[1]]]) {
+  it("calms a dark but saturated sky without changing its hue family", () => {
+    const saturated: EventTheme = { ...SAVIOUR, sky: ["#4c110e", "#471802"] };
+    const shown = readableTheme(saturated);
+    for (const [picked, drawn] of [[saturated.sky[0], shown.sky[0]], [saturated.sky[1], shown.sky[1]]]) {
       const [pr, pg, pb] = toRgb(picked);
       const [dr, dg, db] = toRgb(drawn);
       expect(dr - Math.max(dg, db)).toBeLessThan(pr - Math.max(pg, pb));
