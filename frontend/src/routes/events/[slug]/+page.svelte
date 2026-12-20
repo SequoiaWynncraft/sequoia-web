@@ -210,7 +210,7 @@
         <h2 class="ev-label">
           <span class="ev-spark" aria-hidden="true">✦</span>Activity
           <span class="ev-label-meta">
-            {#if status === "ended" && event.endsAt}
+            {#if event.endsAt}
               daily, {isoDay(event.startsAt)} – {isoDay(event.endsAt)}
             {:else}
               daily, since {isoDay(event.startsAt)}
@@ -226,10 +226,12 @@
             <DailyBars
               points={data.days}
               from={isoDay(event.startsAt)}
-              to={status === "ended" && event.endsAt ? isoDay(event.endsAt) : data.today}
+              to={event.endsAt ? isoDay(event.endsAt) : data.today}
+              today={status === "live" ? data.today : null}
+              labels
               metricLabel={data.chart.label}
               height={190}
-              caption="Peak day highlighted"
+              caption={status === "live" ? "Peak day highlighted; today is still counting" : "Peak day highlighted"}
             />
           </div>
         {/if}
@@ -603,7 +605,8 @@
   }
 
   .ev-chart {
-    --chart-context: color-mix(in srgb, var(--ev-accent) 30%, #565b78);
+    --chart-context: var(--ev-chart);
+    --color-text-dim: var(--text-muted);
     --color-gold-dark: var(--ev-accent);
     --color-gold-light: var(--ev-accent-2);
     --color-gold: var(--ev-accent-2);

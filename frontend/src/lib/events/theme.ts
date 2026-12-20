@@ -9,6 +9,8 @@ const BODY_ALPHA = 0.8;
 const MUTED_ALPHA = 0.58;
 const GLOW = 0.11;
 const TEXT_CONTRAST = 4.5;
+const MARK_CONTRAST = 3;
+const CHART_SHADE = 0.45;
 const NIGHT_SKY = 0.02;
 const CALM_SKY = 0.065;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -21,6 +23,7 @@ export function themeVars(theme: EventTheme): string {
     `--ev-accent:${shown.accent}`,
     `--ev-accent-2:${shown.accentSecondary}`,
     `--ev-star:${shown.star}`,
+    `--ev-chart:${chartShade(shown)}`,
     `--text-body:rgb(255 255 255 / ${BODY_ALPHA})`,
     `--text-muted:rgb(255 255 255 / ${MUTED_ALPHA})`,
   ].join(";");
@@ -47,6 +50,15 @@ export function readableTheme(theme: EventTheme): EventTheme {
     accentSecondary: toHex(accentSecondary),
     star: theme.star,
   };
+}
+
+export function chartShade(theme: EventTheme): string {
+  if (![...theme.sky, theme.accent].every((colour) => HEX.test(colour))) return theme.accent;
+  const sky: [Rgb, Rgb] = [toRgb(theme.sky[0]), toRgb(theme.sky[1])];
+  const accent = toRgb(theme.accent);
+  const shade = round(mix(sky[1], accent, CHART_SHADE));
+  const seen = (colour: Rgb) => grounds(sky, accent).every((ground) => contrast(colour, ground) >= MARK_CONTRAST);
+  return toHex(toward(shade, accent, seen));
 }
 
 function grounds(sky: readonly [Rgb, Rgb], glow: Rgb): Rgb[] {
