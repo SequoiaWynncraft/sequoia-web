@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contrast, readableTheme, themeVars, toRgb } from "#lib/events/theme.js";
+import { chartShade, contrast, readableTheme, themeVars, toRgb } from "#lib/events/theme.js";
 import type { EventTheme } from "#lib/events/types.js";
 import { SKY_PRESETS } from "#lib/posts/editor/draft.svelte.js";
 
@@ -77,6 +77,15 @@ describe("readableTheme", () => {
   it("passes half-typed colours through untouched", () => {
     const typing = { ...SAVIOUR, accent: "#ed9" };
     expect(readableTheme(typing)).toBe(typing);
+  });
+
+  it("shades chart bars at 3:1 on every sky, keeping a dim shade where it already reads", () => {
+    for (const theme of [SAVIOUR, NIGHT_AND_LIGHT, ...SKY_PRESETS.map((preset) => preset.theme)]) {
+      const shown = readableTheme(theme);
+      const bar = toRgb(chartShade(shown));
+      for (const stop of shown.sky) expect(contrast(bar, toRgb(stop))).toBeGreaterThanOrEqual(3);
+      expect(contrast(bar, toRgb(shown.sky[1]))).toBeLessThan(contrast(toRgb(shown.accent), toRgb(shown.sky[1])));
+    }
   });
 
   it("draws the readable colours", () => {

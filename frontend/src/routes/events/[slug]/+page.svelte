@@ -605,7 +605,7 @@
   }
 
   .ev-chart {
-    --chart-context: color-mix(in srgb, var(--ev-accent) 45%, var(--ev-sky-1));
+    --chart-context: var(--ev-chart);
     --color-text-dim: var(--text-muted);
     --color-gold-dark: var(--ev-accent);
     --color-gold-light: var(--ev-accent-2);
