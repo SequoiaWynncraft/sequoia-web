@@ -90,7 +90,7 @@ export async function activeEvents(fetchImpl: typeof fetch, viewer: Viewer | nul
       return {
         ...shared,
         unit: board?.unit ?? standingsUnit(event.tracker?.tracking),
-        you: viewer && board?.error == null
+        you: viewer && board && board.error == null
           ? {
               count,
               rank: mine?.rank ?? null,

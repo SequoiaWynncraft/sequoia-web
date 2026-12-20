@@ -137,7 +137,7 @@ it("shares the live tracker for thirty seconds but resolves the viewer on each r
   expect(reads()).toBe(1);
   expect(await (await active(input())).json()).toMatchObject({ events: [{ slug: "summer", you: null, top: [] }] });
   expect(await (await active(input("Bearer outsider"))).json()).toMatchObject({
-    events: [{ slug: "summer", top: [], you: { count: 0, rank: null } }],
+    events: [{ slug: "summer", top: [], you: null }],
   });
   vi.setSystemTime(now + 30_000);
   await active(input("Bearer mod"));
