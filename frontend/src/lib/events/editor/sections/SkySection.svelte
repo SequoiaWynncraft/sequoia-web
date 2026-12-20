@@ -3,6 +3,7 @@
 
   import Field from "#lib/design-system/components/forms/Field.svelte";
   import FormSection from "#lib/design-system/components/forms/FormSection.svelte";
+  import ReadableSkyNote from "#lib/events/components/ReadableSkyNote.svelte";
 
   import { EDITOR_KEY, EventDraft } from "../draft.svelte";
 
@@ -42,4 +43,5 @@
       </span>
     </Field>
   </div>
+  <ReadableSkyNote theme={draft.theme} apply={(theme) => draft.applyTheme(theme)} />
 </FormSection>
