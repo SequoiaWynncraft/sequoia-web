@@ -85,6 +85,10 @@
     <section class="signal-panel accounts-panel" aria-labelledby="accounts-title">
       <h2 id="accounts-title" class="panel-title">Minecraft accounts</h2>
       {#if data.accounts}
+        <p class="field-note">
+          Every linked account signs in to the mod and shows your rank and badges. Requests and guild
+          roles use the primary. Which alts are yours is not shown publicly.
+        </p>
         <ul class="account-list">
           {#each data.accounts as account (account.uuid)}
             <li class="account-row" class:account-primary={account.primary}>
@@ -122,9 +126,11 @@
               <span class="save-error">Choose another primary first.</span>
             {:else if accountsPanel?.error}
               <span class="save-error">The change could not be confirmed. This list is current.</span>
+            {:else}
+              <span>For an account on a different Wynncraft login, sign in to that login on Wynncraft first.</span>
             {/if}
           </div>
-          <Button href={webAccountLinkUrl()} variant="secondary">Link account</Button>
+          <Button href={webAccountLinkUrl()} variant="secondary">Link another account</Button>
         </footer>
       {:else}
         <p class="field-note">
@@ -138,7 +144,7 @@
     <ConfirmDialog
       bind:this={removalDialog}
       title={`Remove ${pendingRemoval?.account.username ?? "account"}?`}
-      body="It will no longer sign in to the Sequoia mod."
+      body="It will no longer sign in to the Sequoia mod or show your rank and badges."
       confirmLabel="Remove"
       danger
       onconfirm={removeConfirmed}
