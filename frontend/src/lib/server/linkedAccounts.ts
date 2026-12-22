@@ -9,7 +9,7 @@ export interface LinkedAccount {
 }
 
 export type LinkedAccountsResult =
-  | { status: "ok"; accounts: LinkedAccount[] }
+  | { status: "ok"; accounts: LinkedAccount[]; leafToPrimary: boolean }
   | { status: "unauthorized" }
   | { status: "unavailable" };
 
@@ -32,14 +32,16 @@ function parseAccount(value: unknown): LinkedAccount | null {
   return { uuid, username, primary };
 }
 
-function parseAccounts(body: unknown): LinkedAccount[] | null {
+function parseAccounts(body: unknown): { accounts: LinkedAccount[]; leafToPrimary: boolean } | null {
   if (typeof body !== "object" || body === null || !("accounts" in body) || !Array.isArray(body.accounts)) {
     return null;
   }
+  const leafToPrimary = "leaf_to_primary" in body ? body.leaf_to_primary : null;
+  if (typeof leafToPrimary !== "boolean") return null;
   const accounts = body.accounts.map(parseAccount);
   if (accounts.some((account) => account === null)) return null;
   const parsed = accounts.filter((account): account is LinkedAccount => account !== null);
-  return parsed.filter((account) => account.primary).length === 1 ? parsed : null;
+  return parsed.filter((account) => account.primary).length === 1 ? { accounts: parsed, leafToPrimary } : null;
 }
 
 export async function getLinkedAccounts(token: string, fetchImpl: typeof fetch): Promise<LinkedAccountsResult> {
@@ -50,8 +52,8 @@ export async function getLinkedAccounts(token: string, fetchImpl: typeof fetch):
     });
     if (response.status === 401) return { status: "unauthorized" };
     if (!response.ok) return { status: "unavailable" };
-    const accounts = parseAccounts(await response.json());
-    return accounts ? { status: "ok", accounts } : { status: "unavailable" };
+    const linked = parseAccounts(await response.json());
+    return linked ? { status: "ok", ...linked } : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }
@@ -61,6 +63,15 @@ export function setPrimaryAccount(token: string, uuid: string, fetchImpl: typeof
   return changeAccounts(
     `${ACCOUNTS_PATH}/primary`,
     { method: "PUT", body: JSON.stringify({ minecraft_uuid: uuid }) },
+    token,
+    fetchImpl,
+  );
+}
+
+export function setLeafToPrimary(token: string, on: boolean, fetchImpl: typeof fetch): Promise<AccountChange> {
+  return changeAccounts(
+    `${ACCOUNTS_PATH}/leaf-to-primary`,
+    { method: "PUT", body: JSON.stringify({ leaf_to_primary: on }) },
     token,
     fetchImpl,
   );

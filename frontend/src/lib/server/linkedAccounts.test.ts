@@ -7,6 +7,7 @@ import {
   redirectToSessionRefresh,
   removeAccount,
   sessionRefreshUrl,
+  setLeafToPrimary,
   setPrimaryAccount,
 } from "#lib/server/linkedAccounts.js";
 
@@ -25,6 +26,7 @@ describe("linkedAccounts", () => {
           { minecraft_uuid: MAIN, minecraft_username: "Main", primary: true },
           { minecraft_uuid: ALT.toUpperCase(), minecraft_username: "Alt", primary: false },
         ],
+        leaf_to_primary: false,
       }),
     ) as typeof fetch;
 
@@ -34,6 +36,7 @@ describe("linkedAccounts", () => {
         { uuid: MAIN, username: "Main", primary: true },
         { uuid: ALT, username: "Alt", primary: false },
       ],
+      leafToPrimary: false,
     });
     expect(fetchImpl).toHaveBeenCalledWith(
       expect.stringMatching(/\/auth\/web\/accounts$/),
@@ -41,16 +44,26 @@ describe("linkedAccounts", () => {
     );
   });
 
-  it("rejects account lists without exactly one primary or with malformed rows", async () => {
+  it("rejects account lists without exactly one primary, with malformed rows or without the Leaf setting", async () => {
     const noPrimary = vi.fn(async () =>
-      json({ accounts: [{ minecraft_uuid: MAIN, minecraft_username: "Main", primary: false }] }),
+      json({
+        accounts: [{ minecraft_uuid: MAIN, minecraft_username: "Main", primary: false }],
+        leaf_to_primary: true,
+      }),
     ) as typeof fetch;
     const malformed = vi.fn(async () =>
-      json({ accounts: [{ minecraft_uuid: "not-a-uuid", minecraft_username: "Main", primary: true }] }),
+      json({
+        accounts: [{ minecraft_uuid: "not-a-uuid", minecraft_username: "Main", primary: true }],
+        leaf_to_primary: true,
+      }),
+    ) as typeof fetch;
+    const noSetting = vi.fn(async () =>
+      json({ accounts: [{ minecraft_uuid: MAIN, minecraft_username: "Main", primary: true }] }),
     ) as typeof fetch;
 
     await expect(getLinkedAccounts("session", noPrimary)).resolves.toEqual({ status: "unavailable" });
     await expect(getLinkedAccounts("session", malformed)).resolves.toEqual({ status: "unavailable" });
+    await expect(getLinkedAccounts("session", noSetting)).resolves.toEqual({ status: "unavailable" });
   });
 
   it("reports an older backend or outage as unavailable and an expired session as unauthorized", async () => {
@@ -81,6 +94,21 @@ describe("linkedAccounts", () => {
       expect.stringMatching(new RegExp(`/auth/web/accounts/${ALT}$`)),
       expect.objectContaining({
         method: "DELETE",
+        headers: expect.objectContaining({ authorization: "Bearer session" }),
+      }),
+    );
+  });
+
+  it("sends the Leaf switch as pressed", async () => {
+    const fetchImpl = vi.fn(async () => json({ accounts: [], leaf_to_primary: false })) as typeof fetch;
+
+    await expect(setLeafToPrimary("session", false, fetchImpl)).resolves.toBe("saved");
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      expect.stringMatching(/\/auth\/web\/accounts\/leaf-to-primary$/),
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ leaf_to_primary: false }),
         headers: expect.objectContaining({ authorization: "Bearer session" }),
       }),
     );

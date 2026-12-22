@@ -1,5 +1,6 @@
 <script lang="ts">
   import { pageTitle } from "#lib/site/brand.js";
+  import { enhance } from "$app/forms";
   import { page } from "$app/state";
   import PageHeader from "#lib/components/PageHeader.svelte";
   import Button from "#lib/design-system/components/Button.svelte";
@@ -115,9 +116,34 @@
             </li>
           {/each}
         </ul>
+        {#if data.accounts.length > 1}
+          <form method="POST" action="?/leaf" use:enhance>
+            <button
+              type="submit"
+              role="switch"
+              class="account-row leaf-switch"
+              name="leaf_to_primary"
+              value={String(!data.leafToPrimary)}
+              aria-checked={data.leafToPrimary}
+              aria-labelledby="leaf-switch-title"
+              aria-describedby="leaf-switch-hint"
+            >
+              <span class="leaf-switch-copy">
+                <span id="leaf-switch-title" class="leaf-switch-title">Send alt Leaf to your primary</span>
+                <span id="leaf-switch-hint" class="leaf-switch-hint">
+                  On, Leaf your alts earn goes to {data.accounts.find((account) => account.primary)?.username}. Off,
+                  each account keeps its own. Leaf already paid does not move.
+                </span>
+              </span>
+              <span class="leaf-switch-track" aria-hidden="true"></span>
+            </button>
+          </form>
+        {/if}
         <footer class="signal-footer">
           <div aria-live="polite" class="save-status">
-            {#if accountsPanel?.error === "signin"}
+            {#if accountsPanel?.saved}
+              <span class="save-success">Leaf setting saved.</span>
+            {:else if accountsPanel?.error === "signin"}
               <span class="save-error">
                 Your session expired. <a href={webAuthStartUrl(page.url.href)}>Sign in again</a>.
               </span>
@@ -656,6 +682,75 @@
   .account-actions {
     display: flex;
     gap: 8px;
+  }
+
+  .leaf-switch {
+    flex-wrap: nowrap;
+    width: 100%;
+    margin-top: 10px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--dur-base) ease;
+  }
+
+  .leaf-switch:hover {
+    border-color: var(--color-border-accent);
+  }
+
+  .leaf-switch:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  .leaf-switch-copy {
+    display: grid;
+    gap: 4px;
+  }
+
+  .leaf-switch-title {
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
+  }
+
+  .leaf-switch-hint {
+    color: var(--color-text-dim);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+  }
+
+  .leaf-switch-track {
+    flex: none;
+    width: 40px;
+    height: 22px;
+    padding: 3px;
+    border: 1px solid var(--color-text-dim);
+    border-radius: 11px;
+  }
+
+  .leaf-switch-track::before {
+    display: block;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--color-text-secondary);
+    content: "";
+    transition: translate var(--dur-fast) ease;
+  }
+
+  .leaf-switch[aria-checked="true"] .leaf-switch-track {
+    border-color: var(--color-gold);
+    background: color-mix(in srgb, var(--color-gold) 22%, transparent);
+  }
+
+  .leaf-switch[aria-checked="true"] .leaf-switch-track::before {
+    background: var(--color-gold);
+    translate: 18px 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .leaf-switch-track::before { transition: none; }
   }
 
   .settings-gate {

@@ -6,6 +6,7 @@ import {
   parseAccountUuid,
   redirectToSessionRefresh,
   removeAccount,
+  setLeafToPrimary,
   setPrimaryAccount,
   type AccountChange,
 } from "#lib/server/linkedAccounts.js";
@@ -27,15 +28,20 @@ export const prerender = false;
 export const load: PageServerLoad = async ({ parent, cookies, fetch }) => {
   const { viewer } = await parent();
   const token = cookies.get("seq_session");
-  if (!viewer || !token) return { access: "signin" as const, preference: null, accounts: null };
+  if (!viewer || !token) {
+    return { access: "signin" as const, preference: null, accounts: null, leafToPrimary: null };
+  }
 
   const [result, accounts] = await Promise.all([getPartyFinderDmLevel(token, fetch), getLinkedAccounts(token, fetch)]);
-  const linked = accounts.status === "ok" ? accounts.accounts : null;
-  if (result.status === "ok") return { access: "ready" as const, preference: result.level, accounts: linked };
+  const linked =
+    accounts.status === "ok"
+      ? { accounts: accounts.accounts, leafToPrimary: accounts.leafToPrimary }
+      : { accounts: null, leafToPrimary: null };
+  if (result.status === "ok") return { access: "ready" as const, preference: result.level, ...linked };
   return {
     access: result.status === "unauthorized" ? ("signin" as const) : ("unavailable" as const),
     preference: null,
-    accounts: linked,
+    ...linked,
   };
 };
 
@@ -61,6 +67,20 @@ export const actions: Actions = {
 
   remove: ({ request, cookies, url, fetch }) =>
     changeAccount(request, cookies.get("seq_session"), url, (token, uuid) => removeAccount(token, uuid, fetch)),
+
+  leaf: async ({ request, cookies, fetch }) => {
+    const token = cookies.get("seq_session");
+    if (!token) return fail(401, { section: "accounts", error: "signin" as const });
+    const choice = (await request.formData()).get("leaf_to_primary");
+    if (choice !== "true" && choice !== "false") {
+      return fail(400, { section: "accounts", error: "unavailable" as const });
+    }
+
+    const result = await setLeafToPrimary(token, choice === "true", fetch);
+    if (result === "saved") return { section: "accounts", saved: true };
+    if (result === "unauthorized") return fail(401, { section: "accounts", error: "signin" as const });
+    return fail(503, { section: "accounts", error: "unavailable" as const });
+  },
 
   notifications: async ({ request, cookies, fetch }) => {
     const token = cookies.get("seq_session");
