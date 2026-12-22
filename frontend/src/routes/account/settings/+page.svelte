@@ -87,7 +87,8 @@
       {#if data.accounts}
         <p class="field-note">
           Every linked account signs in to the mod and shows your rank and badges. Requests and guild
-          roles use the primary. Only you and staff can see which alts are yours.
+          roles use the primary. Only you and staff can look up which alts are yours, but matching badges can
+          give it away.
         </p>
         <ul class="account-list">
           {#each data.accounts as account (account.uuid)}
