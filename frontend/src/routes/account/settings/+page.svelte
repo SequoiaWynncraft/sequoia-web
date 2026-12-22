@@ -127,7 +127,10 @@
             {:else if accountsPanel?.error}
               <span class="save-error">The change could not be confirmed. This list is current.</span>
             {:else}
-              <span>For an account on a different Wynncraft login, sign in to that login on Wynncraft first.</span>
+              <span>
+                Linking adds every available Minecraft account on your Wynncraft login. For a different login, sign in to it on
+                Wynncraft first.
+              </span>
             {/if}
           </div>
           <Button href={webAccountLinkUrl()} variant="secondary">Link another account</Button>
@@ -144,7 +147,7 @@
     <ConfirmDialog
       bind:this={removalDialog}
       title={`Remove ${pendingRemoval?.account.username ?? "account"}?`}
-      body="It will no longer sign in to the Sequoia mod or show your rank and badges."
+      body="It will no longer sign in to the Sequoia mod or share your rank and badges."
       confirmLabel="Remove"
       danger
       onconfirm={removeConfirmed}
