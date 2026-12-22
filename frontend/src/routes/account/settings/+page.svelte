@@ -1,6 +1,7 @@
 <script lang="ts">
   import { pageTitle } from "#lib/site/brand.js";
   import { enhance } from "$app/forms";
+  import { invalidateAll } from "$app/navigation";
   import { page } from "$app/state";
   import PageHeader from "#lib/components/PageHeader.svelte";
   import Button from "#lib/design-system/components/Button.svelte";
@@ -9,7 +10,7 @@
   import { webAccountLinkUrl, webAuthStartUrl } from "#lib/site/webAuth.js";
   import { FLAT_MENU_MAX_ITEMS, navToggles } from "#lib/site/navPreferences.js";
   import { SELECTABLE_THEMES } from "#lib/site/themePreferences.js";
-  import type { PageData } from "./$types";
+  import type { PageData, SubmitFunction } from "./$types";
 
   type Account = NonNullable<PageData["accounts"]>[number];
 
@@ -42,6 +43,11 @@
     confirmedRemoval = pendingRemoval.form;
     pendingRemoval.form.requestSubmit();
   }
+
+  const showSavedSwitch: SubmitFunction = () => async ({ update }) => {
+    await update({ invalidateAll: false });
+    await invalidateAll();
+  };
 
   const activeTheme = $derived(themePanel?.theme ?? page.data.theme);
 
@@ -117,7 +123,7 @@
           {/each}
         </ul>
         {#if data.accounts.length > 1}
-          <form method="POST" action="?/leaf" use:enhance>
+          <form method="POST" action="?/leaf" use:enhance={showSavedSwitch}>
             <button
               type="submit"
               role="switch"
