@@ -12,8 +12,8 @@ vi.mock("$app/env/private", () => ({
   SEQUOIA_BACKEND_INTERNAL_TOKEN: "internal-test",
   SEQUOIA_BACKEND_URL: "https://backend.test",
 }));
-const list = vi.hoisted(() => vi.fn());
-vi.mock("./trackerStore", () => ({ listTrackers: list }));
+const listTrackers = vi.hoisted(() => vi.fn());
+vi.mock("./trackerStore", () => ({ listTrackers }));
 vi.mock("./db", () => ({ database: async () => db }));
 vi.mock("./eventManagers", () => ({ requireEventManager: async () => ({}) }));
 vi.mock("./auditLog", () => ({ recordAudit: async () => true }));
@@ -79,7 +79,7 @@ const trackers = ["summer", "recent"].map((id) => ({
 }));
 
 beforeEach(() => {
-  list.mockResolvedValue(trackers);
+  listTrackers.mockResolvedValue(trackers);
 });
 
 const upstream = vi.fn<typeof fetch>(async (url, init) => {
@@ -217,13 +217,13 @@ it("still lists awards for the healthy tracker when another board fails", async 
 });
 
 it("does not pay from the saved tracking type when metadata is unavailable", async () => {
-  list.mockRejectedValue(new Error("unavailable"));
+  listTrackers.mockRejectedValue(new Error("unavailable"));
   const request = input("Bearer internal-test");
   expect(await (await awards(request)).json()).toEqual({ awards: [] });
 });
 
 it("pays for priced war points even when another war has no price", async () => {
-  list.mockResolvedValue([{ ...trackers[0], tracking: "wars" }]);
+  listTrackers.mockResolvedValue([{ ...trackers[0], tracking: "wars" }]);
   const request = input("Bearer internal-test", undefined, (path) => {
     if (path === "/internal/war-points/leaderboard") {
       return Response.json({
@@ -239,7 +239,7 @@ it("pays for priced war points even when another war has no price", async () => 
 it.each(["api", "mod", "wars"])("isolates invalid %s boards and retries without caching zero", async (tracking) => {
   const event = { ...live, slug: `invalid-${tracking}` };
   const list = vi.spyOn(eventStore, "list").mockResolvedValue([{ event, published: true, updatedAt: now }]);
-  list.mockResolvedValue([{ ...trackers[0], tracking }, trackers[1]]);
+  listTrackers.mockResolvedValue([{ ...trackers[0], tracking }, trackers[1]]);
   const feed = (reply: () => Response) => (path: string, url: URL) => {
     if (path.endsWith("/leaderboard") && url.searchParams.get("to") !== date(-14)) return reply();
   };

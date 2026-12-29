@@ -13,19 +13,17 @@ All live boards use the private sequoia-backend origin and its internal token. K
 ## Cutover
 
 1. Deploy the backend's `/internal/credited-raids/leaderboard` first. Wait until both December mod events have ended. Keep the old image, tracker and databases available for rollback.
-2. Pause writes to the website and tracker. Back up both databases. Set `TRACKER_DATABASE_URL` to a read-only connection to the PostgreSQL database used by the **dev** tracker. Run the following in a private directory with the checkout available, passing the existing SQLite file and a new filename.
+2. Pause website and tracker edits. Keep the existing poller running. Back up both databases. Set `TRACKER_DATABASE_URL` to a read-only connection to the PostgreSQL database used by the **dev** tracker. Set the website’s private `SEQUOIA_BACKEND_URL` and `SEQUOIA_BACKEND_INTERNAL_TOKEN` to read the mod and war boards. From the checkout, pass the existing SQLite file and a new path in a private directory.
 
    ```sh
    umask 077
    bun scripts/import-trackers.ts "$site_db" "$new_site_db"
    ```
 
-3. Use only a successful output. The importer takes a compact SQLite copy and adds the event definitions and final leaderboard in one transaction. It refuses a different API event or a result other than 98 rows and 6,280 raids. Compare the reported tracker count with the source, expected 14 at the rehearsal. Confirm the new file passes `PRAGMA integrity_check`. Never publish either database.
-4. Start the new website on the copy. Before reopening writes, check the event list, the July export, both December standings and the internal award feed. If a check fails, route back to the old site on the untouched file and restart the old tracker. Once writes resume, preserve them before any rollback.
-5. Stop the tracker and export its history with the monthly archive datasets. Keep the original databases until the files and backups have been verified and retirement is approved.
+3. Use only a successful output. The importer takes a compact SQLite copy and adds the event definitions and final leaderboard in one transaction. It refuses a different API event or a result other than 98 rows and 6,280 raids. Each line reports a board’s row count, total and SHA-256 over ordered contributions before roster filtering. The importer compares the original and copied windows and scores before publishing the copy. A changed upstream result also stops the import. Repeating the command verifies an existing destination without modifying it. Use a fresh path for the final copy after a rehearsal. Compare the reported tracker count with the source, expected 14 at the rehearsal. Confirm the new file passes `PRAGMA integrity_check`. Never publish either database.
+4. Start the new website on the copy. Before reopening writes, check the event list, the July export, both December standings and the internal award feed. If a check fails, route back to the old site on the untouched file with its existing tracker. Once writes resume, preserve them before any rollback.
+5. Once the new site is live on its own data, stop the tracker. Export all months including the last poll and anomaly with the monthly archive datasets when each UTC month has closed. Verify every seal against the stopped database. Keep the original databases until the files and backups have been verified and retirement is approved.
 
-## Edge and previews
-
-Use Cloudflare Cache Rules on the proxied public host for GET and HEAD under `/_app/immutable/` and `/assets/` only. Respect the adapter's one-year immutable policy on hashed assets. Give public pictures and fonts under `/assets/` a one-day edge TTL on successful responses and purge changed paths at deploy. Keep query strings in the cache key. Bypass caching elsewhere, including HTML, SvelteKit data, private images, API responses and streams. Verify a repeated public picture request is a HIT and a signed-in event request is never a HIT.
+## Previews
 
 For `dev.seqwawa.com`, route the existing hostname to one on-demand instance of the frontend image for the dev commit. Use a disposable SQLite volume and test services, without production credentials. Scale it to zero after the preview session. No separate tracker or preview PostgreSQL is needed.

@@ -102,7 +102,7 @@ describe("resolveEligibility", () => {
       { player_uuid: "uuid-a", username: "Alice", tickets: 4, source: "roster" },
     ]);
     expect(result.totalTickets).toBe(4);
-    expect(mockLegacy).toHaveBeenCalledWith(fetch, ROSTER, {
+    expect(mockLegacy).toHaveBeenCalledWith(fetch, event().tracker, ROSTER, {
       perTicket: 5,
       window: undefined,
       requiredRaids: undefined,

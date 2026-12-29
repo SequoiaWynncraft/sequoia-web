@@ -340,6 +340,6 @@ function parseLeaderboardEntry(value: unknown): RaidLeaderboardEntry | null {
 }
 
 async function readError(response: Response): Promise<string> {
-  const body = await readJson<{ error?: string }>(response, {});
-  return body.error ?? `Request failed with status ${response.status}.`;
+  const body: unknown = await response.json().catch(() => null);
+  return isRecord(body) && typeof body.error === "string" ? body.error : `Request failed with status ${response.status}.`;
 }

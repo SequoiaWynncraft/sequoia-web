@@ -2,19 +2,57 @@ import { Database } from "bun:sqlite";
 import { SQL } from "bun";
 import { strictEqual } from "node:assert";
 import { existsSync } from "node:fs";
+import { link, unlink } from "node:fs/promises";
 
 import { trackerSchema } from "../frontend/src/lib/server/trackerSchema";
 
 const [source, destination] = Bun.argv.slice(2);
 const url = Bun.env.TRACKER_DATABASE_URL;
-if (!url || !source || !destination || existsSync(destination)) {
-  throw new Error("Set TRACKER_DATABASE_URL and pass the website database and an unused output path");
+const origin = Bun.env.SEQUOIA_BACKEND_URL;
+const token = Bun.env.SEQUOIA_BACKEND_INTERNAL_TOKEN;
+if (!url || !origin || !token || !source || !destination) {
+  throw new Error("Set TRACKER_DATABASE_URL, SEQUOIA_BACKEND_URL and SEQUOIA_BACKEND_INTERNAL_TOKEN and pass the source and output files");
+}
+
+type EventRow = {
+  id: string;
+  slug: string;
+  name: string;
+  tracking: string;
+  raid: string | null;
+  starts_at: string;
+  ends_at: string;
+  created_at: string;
+};
+
+async function contributions(event: EventRow) {
+  const wars = event.tracking === "wars";
+  const path = wars ? "/internal/war-points/leaderboard" : "/internal/mod-raids/leaderboard";
+  const target = new URL(path, origin);
+  target.searchParams.set("from", event.starts_at);
+  target.searchParams.set("to", event.ends_at);
+  if (event.raid) target.searchParams.set("raid", event.raid);
+  const response = await fetch(target, {
+    headers: { authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw new Error(`${event.tracking} board returned ${response.status}`);
+  const { entries } = await response.json();
+  if (!Array.isArray(entries)) throw new Error("Missing leaderboard entries");
+  return entries.map((row) => {
+    const score = wars ? row.war_points : row.raids;
+    if (!Number.isFinite(score) || typeof row.username !== "string") throw new Error("Invalid score row");
+    return [row.player_uuid, row.username, score, row.unavailable_war_count ?? 0];
+  });
+}
+
+function hash(rows: unknown[]) {
+  return new Bun.CryptoHasher("sha256").update(JSON.stringify(rows)).digest("hex");
 }
 
 const pg = new SQL(url);
 const { events, board } = await pg.begin("ISOLATION LEVEL REPEATABLE READ READ ONLY", async (tx) => {
   await tx`SET LOCAL TIME ZONE 'UTC'`;
-  const events = await tx`
+  const events: EventRow[] = await tx`
     SELECT id, slug, name, to_char(starts_at, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS starts_at,
            to_char(ends_at, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ends_at, tracking, raid,
            to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
@@ -41,26 +79,63 @@ const { events, board } = await pg.begin("ISOLATION LEVEL REPEATABLE READ READ O
 });
 await pg.close();
 
-const old = new Database(source, { readonly: true });
-old.query("VACUUM INTO ?").run(destination);
-old.close();
-const db = new Database(destination);
-db.transaction(() => {
-  db.exec(trackerSchema);
-  const event = db.prepare("INSERT INTO raid_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-  const result = db.prepare("INSERT INTO raid_results VALUES (?, ?, ?, ?, ?, ?)");
-  for (const e of events) {
-    const finished = e.tracking === "api";
-    event.run(e.id, e.slug, e.name, e.starts_at, e.ends_at,
-      e.tracking, e.raid, e.created_at, Number(finished));
-    if (finished) {
-      board.forEach((row, i) => result.run(e.id, i + 1, row.player_uuid, row.username, row.rank, row.raids));
+function copySite(path: string) {
+  const old = new Database(source, { readonly: true });
+  old.query("VACUUM INTO ?").run(path);
+  old.close();
+  const db = new Database(path);
+  db.transaction(() => {
+    db.exec(trackerSchema);
+    const event = db.prepare("INSERT INTO raid_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    const result = db.prepare("INSERT INTO raid_results VALUES (?, ?, ?, ?, ?, ?)");
+    for (const e of events) {
+      const finished = e.tracking === "api";
+      event.run(e.id, e.slug, e.name, e.starts_at, e.ends_at, e.tracking, e.raid, e.created_at, Number(finished));
+      if (finished) {
+        board.forEach((row, i) => result.run(e.id, i + 1, row.player_uuid, row.username, row.rank, row.raids));
+      }
     }
+  })();
+  db.close();
+}
+
+async function verify(path: string) {
+  const db = new Database(path, { readonly: true });
+  try {
+    const copied = db.query<EventRow & { finished: number }, []>(
+      "SELECT * FROM raid_events ORDER BY starts_at DESC, id",
+    ).all();
+    strictEqual(copied.length, events.length);
+    for (const [i, event] of events.entries()) {
+      const { finished, ...stored } = copied[i];
+      strictEqual(Object.entries(stored).every(([key, value]) => event[key as keyof EventRow] === value), true);
+      strictEqual(finished, Number(event.tracking === "api"));
+      const previous = finished
+        ? board.map((row) => [row.player_uuid, row.username, row.raids, row.rank])
+        : await contributions(event);
+      const current = finished
+        ? db.query("SELECT player_uuid, username, raids, rank FROM raid_results WHERE event_id = ? ORDER BY place").values(stored.id)
+        : await contributions(stored);
+      const digest = hash(current);
+      strictEqual(digest, hash(previous));
+      const total = previous.reduce((sum, row) => sum + row[2], 0);
+      console.log(`${events.length - i} ${event.tracking} ${event.starts_at} rows=${current.length} total=${total} sha256=${digest}`);
+    }
+  } finally {
+    db.close();
   }
-  const stored = db.query("SELECT player_uuid, username, rank, raids FROM raid_results ORDER BY place").all();
-  strictEqual(stored.length, board.length);
-  strictEqual(stored.every((row, i) => Object.entries(row).every(([k, v]) => board[i][k] === v)), true);
-  strictEqual(db.query("SELECT id FROM raid_events").all().length, events.length);
-})();
-db.close();
-console.log(`Copied ${events.length} trackers and ${board.length} results. Output size ${Bun.file(destination).size} bytes.`);
+}
+
+if (existsSync(destination)) {
+  await verify(destination);
+} else {
+  const staging = destination + "." + crypto.randomUUID();
+  try {
+    copySite(staging);
+    await verify(staging);
+    await link(staging, destination);
+  } finally {
+    if (existsSync(staging)) await unlink(staging);
+  }
+}
+console.log(`Verified ${events.length} trackers. Output size ${Bun.file(destination).size} bytes.`);
