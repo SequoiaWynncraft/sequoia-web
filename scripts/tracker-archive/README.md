@@ -2,6 +2,8 @@
 
 Bring the website up on its own copy first, including its event definitions and the July result. Stop the tracker and take a final backup that includes its last poll and anomaly. Restore that backup to a private, disposable PostgreSQL database. Keep the stopped source and backup until every file is checked and backed up.
 
+The last January polls exist only in the stopped database and its backup until 1 February 2027 UTC. Keep both through that date and until January’s archive and backup have been verified.
+
 ## Prepare the restore
 
 Run this once as the owner **only on the disposable restore**. Allow space for sorting the counters and storing two materialized views. The transaction verifies the counter observation count, rejects unknown anomaly keys and checks that every high-water mark has a guild poll.
