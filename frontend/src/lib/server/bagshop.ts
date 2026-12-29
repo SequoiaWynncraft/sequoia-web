@@ -1,4 +1,5 @@
-import { BAGSHOP_API_URL } from "$app/env/private";
+import { BAGSHOP_API_URL, BAGSHOP_JWT_SECRET } from "$app/env/private";
+import { SignJWT } from "jose";
 
 import {
   BAGSHOP_ERROR_CODES,
@@ -17,6 +18,8 @@ import {
   type ProcessedItem,
 } from "#lib/api/bagshop.js";
 import { isRecord } from "#lib/api/guards.js";
+import type { Viewer } from "#lib/site/viewer.js";
+import { verifyViewer } from "./viewerSession";
 
 const DEFAULT_BAGSHOP_URL = "http://localhost:8090";
 
@@ -85,7 +88,21 @@ export function matchBagshopEndpoint(method: string, path: string): { endpoint: 
   return null;
 }
 
-export async function proxyToBagshop(request: ProxyRequest): Promise<Response> {
+async function shopToken(secret: string, viewer: Viewer): Promise<string> {
+  const key = new TextEncoder().encode(secret);
+  if (key.length < 64) throw new Error("Bagshop signing key is too short");
+  return new SignJWT({
+    minecraft_uuid: viewer.minecraftUuid,
+    minecraft_username: viewer.minecraftUsername,
+    discord_id: viewer.discordId,
+    discord_username: viewer.discordUsername,
+  })
+    .setProtectedHeader({ alg: "HS512" })
+    .setExpirationTime("60s")
+    .sign(key);
+}
+
+export async function proxyToBagshop(request: ProxyRequest, sessionFetch: typeof fetch = fetch): Promise<Response> {
   const match = matchBagshopEndpoint(request.method.toUpperCase(), request.path);
   if (!match) return jsonResponse(404, { error: "not_found" });
   const { endpoint, upstreamPath } = match;
@@ -98,12 +115,18 @@ export async function proxyToBagshop(request: ProxyRequest): Promise<Response> {
   }
 
   const headers: Record<string, string> = { accept: "application/json" };
-  if (request.token) headers.authorization = `Bearer ${request.token}`;
   if (body !== undefined) headers["content-type"] = "application/json";
 
   let upstream: Response;
   let text: string;
   try {
+    if (request.token && !BAGSHOP_JWT_SECRET) {
+      headers.authorization = `Bearer ${request.token}`;
+    } else if (request.token && BAGSHOP_JWT_SECRET && upstreamPath !== "/inventory") {
+      const viewer = await verifyViewer(request.token, sessionFetch);
+      if (!viewer) return jsonResponse(401, {});
+      headers.authorization = `Bearer ${await shopToken(BAGSHOP_JWT_SECRET, viewer)}`;
+    }
     upstream = await fetch(bagshopUrl(upstreamPath), {
       method: endpoint.method,
       headers,
