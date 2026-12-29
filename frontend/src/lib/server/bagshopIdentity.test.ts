@@ -56,6 +56,17 @@ describe("shop identity", () => {
       .rejects.toMatchObject({ code: "ERR_JWT_EXPIRED" });
   });
 
+  it.each(["503", "timeout"])("keeps a session lookup %s distinct from an expired session", async (failure) => {
+    const session = vi.fn<typeof fetch>();
+    if (failure === "503") session.mockResolvedValue(new Response(null, { status: 503 }));
+    else session.mockRejectedValue(new DOMException("Timed out", "TimeoutError"));
+    const shop = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", shop);
+    const response = await proxyToBagshop({ method: "GET", path: "orders/mine", token: "member" }, session);
+    expect(response.status).toBe(503);
+    expect(shop).not.toHaveBeenCalled();
+  });
+
   it("refuses an expired browser session without sending it to the shop", async () => {
     const session = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 401 }));
     const shop = vi.fn<typeof fetch>().mockResolvedValue(Response.json([]));

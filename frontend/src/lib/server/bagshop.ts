@@ -19,7 +19,7 @@ import {
 } from "#lib/api/bagshop.js";
 import { isRecord } from "#lib/api/guards.js";
 import type { Viewer } from "#lib/site/viewer.js";
-import { loadViewer } from "./viewerSession";
+import { verifyViewer } from "./viewerSession";
 
 const DEFAULT_BAGSHOP_URL = "http://localhost:8090";
 
@@ -123,7 +123,7 @@ export async function proxyToBagshop(request: ProxyRequest, sessionFetch: typeof
     if (request.token && !BAGSHOP_JWT_SECRET) {
       headers.authorization = `Bearer ${request.token}`;
     } else if (request.token && BAGSHOP_JWT_SECRET && upstreamPath !== "/inventory") {
-      const viewer = await loadViewer(request.token, sessionFetch);
+      const viewer = await verifyViewer(request.token, sessionFetch);
       if (!viewer) return jsonResponse(401, {});
       headers.authorization = `Bearer ${await shopToken(BAGSHOP_JWT_SECRET, viewer)}`;
     }
