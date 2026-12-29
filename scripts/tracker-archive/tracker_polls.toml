@@ -1,0 +1,2 @@
+table = "guild_snapshots"
+time = "fetched_at"
