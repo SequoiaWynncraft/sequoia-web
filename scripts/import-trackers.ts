@@ -14,6 +14,12 @@ if (!url || !origin || !token || !source || !destination) {
   throw new Error("Set TRACKER_DATABASE_URL, SEQUOIA_BACKEND_URL and SEQUOIA_BACKEND_INTERNAL_TOKEN and pass the source and output files");
 }
 
+if (existsSync(destination)) throw new Error("Output already exists. Choose a new path.");
+if (process.getuid?.() !== 10001 || process.getgid?.() !== 10001) {
+  throw new Error("Run the importer as the website user 10001:10001");
+}
+process.umask(0o077);
+
 type EventRow = {
   id: string;
   slug: string;
@@ -101,8 +107,10 @@ function copySite(path: string) {
 }
 
 async function verify(path: string) {
-  const db = new Database(path, { readonly: true });
+  const db = new Database(path, { readwrite: true });
   try {
+    db.exec("BEGIN IMMEDIATE; ROLLBACK");
+    strictEqual(db.query("PRAGMA integrity_check").values()[0][0], "ok");
     const copied = db.query<EventRow & { finished: number }, []>(
       "SELECT * FROM raid_events ORDER BY starts_at DESC, id",
     ).all();
@@ -127,16 +135,31 @@ async function verify(path: string) {
   }
 }
 
-if (existsSync(destination)) {
-  await verify(destination);
-} else {
-  const staging = destination + "." + crypto.randomUUID();
+function verifySite(path: string) {
+  const db = new Database(source, { readonly: true });
   try {
-    copySite(staging);
-    await verify(staging);
-    await link(staging, destination);
+    db.query("ATTACH DATABASE ? AS copy").run(path);
+    db.transaction(() => {
+      for (const table of ["guild_events", "guild_posts", "raffle_rolls"]) {
+        const [changed] = db.query(`
+          SELECT EXISTS (SELECT * FROM main.${table} EXCEPT SELECT * FROM copy.${table})
+              OR EXISTS (SELECT * FROM copy.${table} EXCEPT SELECT * FROM main.${table})
+        `).values()[0];
+        if (changed) throw new Error(`${table} changed during import. Pause writes and use a new copy.`);
+      }
+    })();
   } finally {
-    if (existsSync(staging)) await unlink(staging);
+    db.close();
   }
+}
+
+const staging = destination + "." + crypto.randomUUID();
+try {
+  copySite(staging);
+  await verify(staging);
+  verifySite(staging);
+  await link(staging, destination);
+} finally {
+  if (existsSync(staging)) await unlink(staging);
 }
 console.log(`Verified ${events.length} trackers. Output size ${Bun.file(destination).size} bytes.`);
