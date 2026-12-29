@@ -32,18 +32,13 @@ export const variables = defineEnvVars({
   PUBLIC_SITE_DISCORD_URL: { ...buildTimePublic, description: "Community Discord invite." },
   PUBLIC_SITE_GITHUB_URL: { ...buildTimePublic, description: "GitHub organization or repository link." },
   PUBLIC_SITE_MAP_URL: { ...buildTimePublic, description: "Territory map link." },
-  SEQUOIA_WEB_BACKEND_URL: { schema: optional, description: "Rust web backend origin." },
-  SEQUOIA_WEB_BACKEND_INTERNAL_TOKEN: {
-    schema: optional,
-    description: "Rust web backend INTERNAL_API_TOKEN; gates member-only tracker reads.",
-  },
   SEQUOIA_BACKEND_URL: {
     schema: optional,
     description: "Server-side sequoia-backend origin; required in same-origin mode.",
   },
   SEQUOIA_BACKEND_INTERNAL_TOKEN: {
     schema: optional,
-    description: "sequoia-backend INTERNAL_API_TOKEN; gates mod-tracked contribution reads.",
+    description: "sequoia-backend INTERNAL_API_TOKEN; gates event contribution reads.",
   },
   LEAF_BASE_URL: { schema: optional, description: "Leaf service origin; defaults to https://leaf.seqwawa.com." },
   BAGSHOP_API_URL: { schema: optional, description: "Internal bag shop bot HTTP API origin." },

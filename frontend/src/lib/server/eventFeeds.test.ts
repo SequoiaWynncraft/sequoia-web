@@ -1,5 +1,5 @@
 import { createClient } from "@libsql/client";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { readableTheme } from "#lib/events/theme.js";
 import type { GuildEvent } from "#lib/events/types.js";
@@ -11,9 +11,9 @@ import { actions } from "../../routes/manage/events/[slug]/+page.server";
 vi.mock("$app/env/private", () => ({
   SEQUOIA_BACKEND_INTERNAL_TOKEN: "internal-test",
   SEQUOIA_BACKEND_URL: "https://backend.test",
-  SEQUOIA_WEB_BACKEND_INTERNAL_TOKEN: "tracker-test",
-  SEQUOIA_WEB_BACKEND_URL: "https://tracker.test",
 }));
+const list = vi.hoisted(() => vi.fn());
+vi.mock("./trackerStore", () => ({ listTrackers: list }));
 vi.mock("./db", () => ({ database: async () => db }));
 vi.mock("./eventManagers", () => ({ requireEventManager: async () => ({}) }));
 vi.mock("./auditLog", () => ({ recordAudit: async () => true }));
@@ -75,8 +75,12 @@ afterAll(() => {
 });
 
 const trackers = ["summer", "recent"].map((id) => ({
-  id, slug: id, name: id, starts_at: live.startsAt, ends_at: live.endsAt, tracking: "api",
+  id, slug: id, name: id, starts_at: live.startsAt, ends_at: id === "recent" ? date(-14) : live.endsAt, tracking: "api",
 }));
+
+beforeEach(() => {
+  list.mockResolvedValue(trackers);
+});
 
 const upstream = vi.fn<typeof fetch>(async (url, init) => {
   const path = new URL(String(url)).pathname;
@@ -88,18 +92,17 @@ const upstream = vi.fn<typeof fetch>(async (url, init) => {
   if (path === "/internal/mod-raids/daily") {
     return Response.json({ days: [{ day: "2026-07-19", runs: 32 }, { day: "2026-07-20", runs: 10 }] });
   }
-  if (path === "/v1/raid-events") return Response.json(trackers);
-  if (path === "/v1/raid-events/summer/leaderboard" || path === "/v1/raid-events/recent/leaderboard") {
-    return Response.json([...entries, { ...entries[0], player_uuid: "bbbbbbbb-0000-4000-8000-000000000001" }]);
+  if (path === "/internal/credited-raids/leaderboard") {
+    return Response.json({ entries: [...entries, { ...entries[0], player_uuid: "bbbbbbbb-0000-4000-8000-000000000001" }] });
   }
   throw new Error("Unexpected upstream request");
 });
 
-function input(authorization?: string, session?: string, override?: (path: string) => Response | undefined) {
+function input(authorization?: string, session?: string, override?: (path: string, url: URL) => Response | undefined) {
   return {
     request: new Request("https://seqwawa.test/", { headers: authorization ? { authorization } : {} }),
     cookies: { get: (name: string) => name === "seq_session" ? session : undefined },
-    fetch: (url: string, init?: RequestInit) => override?.(new URL(url).pathname) ?? upstream(url, init),
+    fetch: (url: string, init?: RequestInit) => override?.(new URL(url).pathname, new URL(url)) ?? upstream(url, init),
   } as never;
 }
 
@@ -133,7 +136,7 @@ it("shares the live tracker for thirty seconds but resolves the viewer on each r
   });
   const site = await (await active(input(undefined, "site"))).json();
   expect(site.events.find((row: GuildEvent) => row.slug === "summer").you).toMatchObject({ count: 15, rank: 11 });
-  const reads = () => upstream.mock.calls.filter(([url]) => String(url).endsWith("/leaderboard")).length;
+  const reads = () => upstream.mock.calls.filter(([url]) => new URL(String(url)).pathname.endsWith("/leaderboard")).length;
   expect(reads()).toBe(1);
   expect(await (await active(input())).json()).toMatchObject({ events: [{ slug: "summer", you: null, top: [] }] });
   expect(await (await active(input("Bearer outsider"))).json()).toMatchObject({
@@ -164,7 +167,7 @@ it("awards only reached Leaf tiers to current members through day fourteen with 
     eventName: "Summer", milestone: "Bronze", at: 25,
   }))));
   const dashed = input("Bearer internal-test", undefined, (path) =>
-    path.endsWith("/leaderboard") ? Response.json([{ ...entries[0], player_uuid: playerUuid }]) : undefined,
+    path.endsWith("/leaderboard") ? Response.json({ entries: [{ ...entries[0], player_uuid: playerUuid }] }) : undefined,
   );
   expect(await (await awards(dashed)).json()).toEqual(result);
 });
@@ -207,22 +210,21 @@ it("uses dashed lowercase UUIDs in the top ten even for compact tracker IDs", as
 });
 
 it("still lists awards for the healthy tracker when another board fails", async () => {
-  const request = input("Bearer internal-test", undefined, (path) =>
-    path === "/v1/raid-events/recent/leaderboard" ? new Response(null, { status: 503 }) : undefined,
+  const request = input("Bearer internal-test", undefined, (_, url) =>
+    url.searchParams.get("to") === date(-14) ? new Response(null, { status: 503 }) : undefined,
   );
   expect(await (await awards(request)).json()).toMatchObject({ awards: [{ event: "summer" }] });
 });
 
 it("does not pay from the saved tracking type when metadata is unavailable", async () => {
-  const request = input("Bearer internal-test", undefined, (path) =>
-    path === "/v1/raid-events" ? new Response(null, { status: 503 }) : undefined,
-  );
+  list.mockRejectedValue(new Error("unavailable"));
+  const request = input("Bearer internal-test");
   expect(await (await awards(request)).json()).toEqual({ awards: [] });
 });
 
 it("pays for priced war points even when another war has no price", async () => {
+  list.mockResolvedValue([{ ...trackers[0], tracking: "wars" }]);
   const request = input("Bearer internal-test", undefined, (path) => {
-    if (path === "/v1/raid-events") return Response.json([{ ...trackers[0], tracking: "wars" }]);
     if (path === "/internal/war-points/leaderboard") {
       return Response.json({
         entries: [{ ...entries[0], war_points: 25, war_count: 3, unavailable_war_count: 1 }],
@@ -237,9 +239,9 @@ it("pays for priced war points even when another war has no price", async () => 
 it.each(["api", "mod", "wars"])("isolates invalid %s boards and retries without caching zero", async (tracking) => {
   const event = { ...live, slug: `invalid-${tracking}` };
   const list = vi.spyOn(eventStore, "list").mockResolvedValue([{ event, published: true, updatedAt: now }]);
-  const feed = (reply: () => Response) => (path: string) => {
-    if (path === "/v1/raid-events") return Response.json([{ ...trackers[0], tracking }, trackers[1]]);
-    if (path.endsWith("/leaderboard") && !path.includes("/recent/")) return reply();
+  list.mockResolvedValue([{ ...trackers[0], tracking }, trackers[1]]);
+  const feed = (reply: () => Response) => (path: string, url: URL) => {
+    if (path.endsWith("/leaderboard") && url.searchParams.get("to") !== date(-14)) return reply();
   };
   try {
     const consumed = new Response("[]");
@@ -255,7 +257,7 @@ it.each(["api", "mod", "wars"])("isolates invalid %s boards and retries without 
       const paid = await (await awards(input("Bearer internal-test", undefined, broken))).json();
       expect(paid).toMatchObject({ awards: [{ event: "recent" }] });
     }
-    const healthy = feed(() => Response.json(tracking === "api" ? entries : {
+    const healthy = feed(() => Response.json(tracking === "api" ? { entries } : {
       entries: [{ ...entries[0], war_points: 25, war_count: 3, unavailable_war_count: 0 }],
     }));
     const retry = await (await active(input("Bearer mod", undefined, healthy))).json();

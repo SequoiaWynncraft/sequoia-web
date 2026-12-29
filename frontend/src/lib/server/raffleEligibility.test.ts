@@ -102,7 +102,7 @@ describe("resolveEligibility", () => {
       { player_uuid: "uuid-a", username: "Alice", tickets: 4, source: "roster" },
     ]);
     expect(result.totalTickets).toBe(4);
-    expect(mockLegacy).toHaveBeenCalledWith(fetch, event().tracker, ROSTER, {
+    expect(mockLegacy).toHaveBeenCalledWith(fetch, ROSTER, {
       perTicket: 5,
       window: undefined,
       requiredRaids: undefined,
@@ -198,7 +198,7 @@ describe("resolveEligibility", () => {
       ROSTER,
     );
     expect(result.entrants.map((entrant) => entrant.username)).toEqual(["Alice"]);
-    expect(mockBoard).toHaveBeenCalledWith(fetch, event().tracker, ROSTER, { window: subDay }, undefined);
+    expect(mockBoard).toHaveBeenCalledWith(fetch, ROSTER, { window: subDay }, undefined);
     expect(mockProgress).not.toHaveBeenCalled();
   });
 
@@ -217,7 +217,7 @@ describe("resolveEligibility", () => {
       ROSTER,
     );
     expect(result.entrants.map((entrant) => entrant.username)).toEqual(["Alice"]);
-    expect(mockBoard).toHaveBeenCalledWith(fetch, event().tracker, ROSTER, { window: undefined }, undefined);
+    expect(mockBoard).toHaveBeenCalledWith(fetch, ROSTER, { window: undefined }, undefined);
   });
 
   it("weights by stat gains, flooring and dropping zero-ticket members", async () => {

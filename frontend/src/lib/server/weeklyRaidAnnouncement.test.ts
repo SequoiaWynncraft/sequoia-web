@@ -19,10 +19,6 @@ vi.mock("#lib/server/sequoiaBackend.js", () => ({
   sequoiaBackendInternalHeaders: () => ({ authorization: "Bearer mod" }),
   sequoiaBackendOrigin: () => "https://backend.test",
 }));
-vi.mock("#lib/server/sequoiaWebBackend.js", () => ({
-  sequoiaWebBackendUrl: (path: string) => `https://web.test${path}`,
-  sequoiaWebBackendInternalHeaders: () => ({ authorization: "Bearer web" }),
-}));
 vi.mock("#lib/server/guildStats.js", () => ({
   getGuildStats: async () => ({
     stale: H.rosterStale,

@@ -21,9 +21,9 @@ export async function eventAwards(fetchImpl: typeof fetch, now: Date) {
 
   const batches = await Promise.all(
     events.map(async ({ event, tracker, personalMilestones }) => {
-      const tracked = await resolveTrackedEvent(fetchImpl, tracker.eventId);
+      const tracked = await resolveTrackedEvent(tracker.eventId);
       if (!tracked?.tracking) return [];
-      const board = await loadTrackerBoard(fetchImpl, tracker, stats.members, {}, tracked);
+      const board = await loadTrackerBoard(fetchImpl, stats.members, {}, tracked);
       if (board.error !== null) return [];
 
       const seen = new Set<string>();

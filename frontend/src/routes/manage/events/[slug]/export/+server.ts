@@ -20,7 +20,7 @@ export const GET: RequestHandler = async ({ params, url, cookies, fetch, locals 
   if (!(await eventStore.get(params.slug))) requestError(locals, 404, "No such event");
 
   const trackerId = url.searchParams.get("tracker") ?? "";
-  const tracked = (await loadRaidEvents(fetch)).find((entry) => entry.id === trackerId);
+  const tracked = (await loadRaidEvents()).find((entry) => entry.id === trackerId);
   if (!tracked) requestError(locals, 404, "No such tracker");
 
   const tracking = tracked.tracking ?? "api";
@@ -35,7 +35,7 @@ export const GET: RequestHandler = async ({ params, url, cookies, fetch, locals 
       tracking,
     );
   } else {
-    result = await loadTrackerLeaderboard(fetch, trackerId);
+    result = await loadTrackerLeaderboard(fetch, tracked);
   }
   if (result.error) requestError(locals, 503, result.error);
   const leaderboard = [...result.leaderboard].sort((a, b) => b.raids - a.raids);

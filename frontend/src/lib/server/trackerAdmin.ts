@@ -6,10 +6,9 @@ import type { TrackerKind } from "#lib/events/types.js";
 import type { Viewer } from "#lib/site/viewer.js";
 
 import { recordAudit } from "./auditLog";
-import { trackerOption, type TrackerOption } from "./eventFormContext";
+import { trackerOption } from "./eventFormContext";
 import { requireEventManager } from "./eventManagers";
-import type { RaidEvent } from "./raidEventBoards";
-import { sequoiaWebBackendInternalHeaders, sequoiaWebBackendUrl } from "./sequoiaWebBackend";
+import { saveTracker } from "./trackerStore";
 
 interface TrackerRequest {
   id?: string;
@@ -27,75 +26,35 @@ type ManageRequest = {
   locals: App.Locals;
 };
 
-export async function createTrackerAction(event: ManageRequest) {
-  const authorized = await authorizeAndParse(event);
-  if (typeof authorized.parsed === "string") return fail(400, { trackerError: authorized.parsed });
-  const parsed = authorized.parsed;
-  const result = await submitTracker(event.fetch, "POST", "/internal/raid-events", {
-    slug: trackerSlug(parsed.name),
-    name: parsed.name,
-    starts_at: parsed.startsAt,
-    ends_at: parsed.endsAt,
-    tracking: parsed.tracking,
-    raid: parsed.raid,
-  });
-  if (typeof result === "string") return fail(400, { trackerError: result });
-  const audited = await recordAudit(authorized.manager, "tracker.create", result.id, parsed.name);
-  return { trackerCreated: result, auditWarning: !audited };
+export function createTrackerAction(event: ManageRequest) {
+  return submitTracker(event, true);
 }
 
-export async function updateTrackerAction(event: ManageRequest) {
-  const authorized = await authorizeAndParse(event);
-  if (typeof authorized.parsed === "string") return fail(400, { trackerError: authorized.parsed });
-  const parsed = authorized.parsed;
-  if (!parsed.id) return fail(400, { trackerError: "Malformed submission." });
-  const result = await submitTracker(
-    event.fetch,
-    "PUT",
-    `/internal/raid-events/${encodeURIComponent(parsed.id)}`,
-    {
-      name: parsed.name,
-      starts_at: parsed.startsAt,
-      ends_at: parsed.endsAt,
-      tracking: parsed.tracking,
-      raid: parsed.raid,
-    },
-  );
-  if (typeof result === "string") return fail(400, { trackerError: result });
-  const audited = await recordAudit(authorized.manager, "tracker.update", parsed.id, parsed.name);
-  return { trackerUpdated: result, auditWarning: !audited };
+export function updateTrackerAction(event: ManageRequest) {
+  return submitTracker(event, false);
 }
 
-async function authorizeAndParse(
-  event: ManageRequest,
-): Promise<{ manager: Viewer; parsed: TrackerRequest | string }> {
+async function submitTracker(event: ManageRequest, create: boolean) {
   const manager = await requireEventManager(event);
-  return { manager, parsed: parseTrackerRequest((await event.request.formData()).get("trackerPayload")) };
-}
-
-async function submitTracker(
-  fetchImpl: typeof fetch,
-  method: "POST" | "PUT",
-  path: string,
-  body: Record<string, unknown>,
-): Promise<TrackerOption | string> {
-  const headers = sequoiaWebBackendInternalHeaders();
-  if (!headers) return "The tracker backend is not configured.";
+  const parsed = parseTrackerRequest((await event.request.formData()).get("trackerPayload"));
+  if (typeof parsed === "string") return fail(400, { trackerError: parsed });
+  const id = create ? crypto.randomUUID() : parsed.id;
+  if (!id) return fail(400, { trackerError: "Malformed submission." });
+  const tracker = {
+    id, slug: trackerSlug(parsed.name), name: parsed.name,
+    starts_at: parsed.startsAt, ends_at: parsed.endsAt,
+    tracking: parsed.tracking, raid: parsed.raid,
+  };
   try {
-    const response = await fetchImpl(sequoiaWebBackendUrl(path), {
-      method,
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) {
-      const errorBody = (await response.json().catch(() => null)) as { error?: string } | null;
-      return errorBody?.error ?? "The tracker backend rejected the request.";
-    }
-    return trackerOption((await response.json()) as RaidEvent);
+    const error = await saveTracker(tracker, create);
+    if (error) return fail(400, { trackerError: error });
   } catch {
-    return "The tracker backend did not respond.";
+    return fail(503, { trackerError: "The tracker could not be saved." });
   }
+  const audited = await recordAudit(manager, create ? "tracker.create" : "tracker.update", id, parsed.name);
+  return create
+    ? { trackerCreated: trackerOption(tracker), auditWarning: !audited }
+    : { trackerUpdated: trackerOption(tracker), auditWarning: !audited };
 }
 
 function parseTrackerRequest(raw: FormDataEntryValue | null): TrackerRequest | string {
@@ -116,6 +75,9 @@ function parseTrackerRequest(raw: FormDataEntryValue | null): TrackerRequest | s
   if (Date.parse(startsAt) >= Date.parse(endsAt)) return "the tracker must end after it starts";
   if (record.tracking !== "api" && record.tracking !== "mod" && record.tracking !== "wars") {
     return "tracking must be api, mod or wars";
+  }
+  if (record.tracking === "api" && Date.parse(endsAt) - Date.parse(startsAt) > 400 * 86_400_000) {
+    return "API events must span at most 400 days";
   }
   const request: TrackerRequest = { name, startsAt, endsAt, tracking: record.tracking };
   if (typeof record.id === "string" && record.id.trim()) request.id = record.id.trim();
