@@ -1,0 +1,2 @@
+table = "member_raid_high_water JOIN (SELECT guild_uuid, max(fetched_at) AS at FROM guild_snapshots GROUP BY guild_uuid) final USING (guild_uuid)"
+time = "at"

@@ -1,0 +1,2 @@
+table = "tracker_anomalies"
+time = "created_at"
