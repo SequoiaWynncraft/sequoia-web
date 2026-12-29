@@ -33,16 +33,7 @@ export interface PlayerCardResponse {
   dungeons: Record<string, number>;
   raids_total: number | null;
   raids: Record<string, number>;
-  /**
-   * Raids completed while in the player's current guild. Only the Wynncraft guild
-   * endpoint reports it, so it is null for players read through the global profile
-   * and for members whose profile hides their global data.
-   */
   current_guild_raids: number | null;
-  /**
-   * When the player joined their current guild. Only the Wynncraft guild roster reports
-   * it, so it is null for players read through the global profile.
-   */
   guild_joined: string | null;
   pvp_kills: number | null;
   pvp_deaths: number | null;

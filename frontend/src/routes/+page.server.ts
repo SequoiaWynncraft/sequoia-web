@@ -16,7 +16,6 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
     loadLatestPosts(fetch, viewer).catch(() => []),
     loadHomepageEvents(fetch, viewer).catch(() => []),
   ]).then(([posts, events]) => ({ posts, events }));
-  // Streamed: the roster needs the rank profiles too, so it never holds up the first paint.
   const branchmasters = getGuildOverview(fetch, { allowStale: true })
     .then((overview) => ({ members: overview.branchmasters, stale: overview.stale }))
     .catch(() => ({ members: [], stale: true }));

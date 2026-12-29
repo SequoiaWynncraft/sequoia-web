@@ -30,13 +30,6 @@ export function bagshopUrl(path: string): string {
 
 type Method = "GET" | "POST" | "PATCH";
 
-/**
- * One bag shop endpoint the browser client calls. `path` is matched segment by
- * segment; `:name` segments are captured and re-encoded for the upstream URL.
- * Request bodies are rebuilt from the documented payload, and every successful
- * body is rebuilt from the documented response, so nothing the client contract
- * doesn't name passes in either direction.
- */
 interface Endpoint {
   method: Method;
   path: readonly string[];
@@ -65,13 +58,11 @@ const ENDPOINTS: readonly Endpoint[] = [
 
 interface ProxyRequest {
   method: string;
-  /** The route's rest parameter, e.g. `orders/mine` - no leading slash, already decoded. */
   path: string;
   token: string | undefined;
   body?: string;
 }
 
-/** Resolves a browser request to an endpoint and the encoded upstream path, or null if it isn't one. */
 export function matchBagshopEndpoint(method: string, path: string): { endpoint: Endpoint; upstreamPath: string } | null {
   const segments = path.split("/");
   if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return null;
@@ -150,11 +141,6 @@ export async function proxyToBagshop(request: ProxyRequest, sessionFetch: typeof
   return jsonResponse(upstream.status, projected);
 }
 
-/**
- * Upstream error bodies are reduced to a documented error code. Anything else
- * (free text, ids, stack traces) is dropped; the client then falls back to its
- * status-based copy.
- */
 function toBrowserError(body: unknown): { error?: string } {
   const code = isRecord(body) && typeof body.error === "string" ? body.error : null;
   return code !== null && Object.hasOwn(BAGSHOP_ERROR_CODES, code) ? { error: code } : {};
@@ -175,11 +161,6 @@ function toBrowserMe(value: unknown): BagshopMe | null {
   return me;
 }
 
-/**
- * The service also names the customer's Discord id, the claiming staff
- * member's Discord mention and internal message links; the pages only show
- * whether an order is claimed.
- */
 function toBrowserOrder(value: unknown): Order | null {
   if (!isRecord(value)) return null;
   const { messageId, orderType, createdAt, splitPart, remainingItems, processedItems } = value;

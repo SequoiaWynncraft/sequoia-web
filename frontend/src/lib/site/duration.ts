@@ -32,13 +32,6 @@ const UNIT_LABEL: Record<keyof typeof UNIT_MS, string> = {
 
 const MAX_MS = 366 * UNIT_MS.d;
 
-/**
- * Parse a compact timeframe string like `20min`, `7h`, `0.5d`, or `1m` into a
- * duration. Units are `min` (minutes), `h` (hours), `d` (days), and `m`
- * (months); `min` is matched ahead of `m` so minute inputs are never read as
- * months. Returns `null` for anything unparseable, non-positive, or beyond the
- * maximum window.
- */
 export function parseDuration(input: string): ParsedDuration | null {
   const match = input.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(min|m|h|d)$/);
   if (!match) return null;
@@ -58,27 +51,10 @@ export interface TimestampRange {
   toMs: number;
 }
 
-/**
- * Outcome of {@link parseTimestampRange}: a resolved `range`, a user-facing
- * `error` when the input is a range attempt that isn't queryable, or `null`
- * when the input isn't a timestamp range at all (no `t:` prefix).
- */
 export type TimestampRangeResult = { range: TimestampRange } | { error: string } | null;
 
 const TRACKING_START_MS = Date.UTC(2020, 0, 1);
 
-/**
- * Parse a prefixed Unix-timestamp range like `t:1784109600-1784282400`
- * (start-end, in seconds) into an explicit window. A reversed range is
- * auto-corrected so the smaller timestamp is the start, and the end is clamped
- * to `now` when it lies in the future.
- *
- * Returns `null` when the input has no `t:` prefix (not a range attempt). For a
- * `t:`-prefixed input that can't be served it returns an `{ error }`: a
- * malformed range that doesn't match the `start-end` shape, a start before raid
- * tracking began ({@link TRACKING_START_MS}, 2020), or an empty window once
- * clamped.
- */
 export function parseTimestampRange(input: string, now: Date): TimestampRangeResult {
   const trimmed = input.trim();
   if (!/^[tT]:/.test(trimmed)) return null;

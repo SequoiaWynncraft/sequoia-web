@@ -33,7 +33,6 @@ function parsePostPayload(form: FormData): { post: GuildPost; published: boolean
   return { post: parsed.post, published: record.published === true };
 }
 
-/** Number(null) and Number("") are 0, so a missing token must be NaN to read as malformed. */
 function baseUpdatedAt(form: FormData): number {
   const raw = form.get("baseUpdatedAt");
   return typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;

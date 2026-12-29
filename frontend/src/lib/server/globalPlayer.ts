@@ -124,7 +124,6 @@ async function loadSearch(fetchImpl: typeof fetch, query: string): Promise<Playe
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(8000),
   });
-  // The search API 404s when nothing matches.
   if (response.status === 404) return [];
   if (!response.ok) throw new Error(`Wynncraft search failed with status ${response.status}.`);
   const payload = (await response.json()) as Record<string, unknown>;

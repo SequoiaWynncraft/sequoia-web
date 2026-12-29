@@ -62,8 +62,6 @@ function parseDay(value: string): number | null {
   if (!ISO_DATE.test(value)) return null;
   const time = Date.parse(`${value}T00:00:00Z`);
   if (Number.isNaN(time)) return null;
-  // Date.parse normalizes calendar overflow (2026-02-30 reads as March 2);
-  // round-trip so a nonexistent day is rejected, not silently shifted.
   return new Date(time).toISOString().slice(0, 10) === value ? time : null;
 }
 

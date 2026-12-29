@@ -20,17 +20,12 @@ export function currencyParts(eb: number): CurrencyPart[] {
   ];
 }
 
-/** Formats an emerald-block amount in the shop's currency, e.g. "3 LE 12 EB" (1 LE = 64 EB). */
 export function formatEb(eb: number): string {
   return currencyParts(eb)
     .map((part) => `${part.amount} ${part.unit}`)
     .join(" ");
 }
 
-/**
- * Rounds a raw EB total to whole LE the same way the bot does: buy orders round up
- * (the customer pays more), sell offers round down (the customer receives less).
- */
 export function roundToLe(eb: number, orderType: OrderType): number {
   const safe = Math.max(0, Math.round(eb));
   return orderType === "buy" ? Math.ceil(safe / EB_PER_LE) * EB_PER_LE : Math.floor(safe / EB_PER_LE) * EB_PER_LE;
@@ -41,7 +36,6 @@ export interface RaidGroup {
   items: (InventoryItem & { rarity: string })[];
 }
 
-/** Groups inventory rows by raid, preserving first-seen raid order. */
 export function groupInventoryByRaid(inventory: InventoryItem[]): RaidGroup[] {
   const order: string[] = [];
   const byRaid = new Map<string, (InventoryItem & { rarity: string })[]>();
@@ -58,10 +52,6 @@ export function groupInventoryByRaid(inventory: InventoryItem[]): RaidGroup[] {
   return order.map((raid) => ({ raid, items: byRaid.get(raid) ?? [] }));
 }
 
-/**
- * Sum of an order's outstanding items using the supplied per-key unit prices, or `null` when
- * any item's price is unknown.
- */
 export function orderRemainingTotal(order: Order, unitPriceByKey: Map<string, number>): number | null {
   let sum = 0;
   for (const item of order.remainingItems) {

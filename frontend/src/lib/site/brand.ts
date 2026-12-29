@@ -12,7 +12,6 @@ export interface Brand {
   name: string;
   tagline: string;
   description: string;
-  /** Logo and favicon: a same-origin path or a `data:` URL. */
   logo: string;
   discordUrl: string;
   githubUrl: string;

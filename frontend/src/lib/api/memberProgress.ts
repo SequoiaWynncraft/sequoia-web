@@ -4,7 +4,6 @@ export interface MemberProgressResponse {
   generated_at: string;
   from: string;
   to: string;
-  /** Earliest rollup day per source - ranges starting before these undercount. */
   data_since: { activity: string; raids: string; war_points: string };
   members: MemberProgressEntry[];
 }
@@ -16,7 +15,6 @@ export interface MemberProgressEntry {
   wars: number;
   raids: number;
   raids_by_type: Record<string, number>;
-  /** Decay-weighted score, not a count - fractional values are normal. */
   war_points: number;
   wars_participated: number;
 }

@@ -12,7 +12,6 @@
     rows,
     total = null,
   }: {
-    /** Anchor x in plot pixels; the tip clamps itself inside the plot. */
     x: number;
     plotWidth: number;
     title: string;

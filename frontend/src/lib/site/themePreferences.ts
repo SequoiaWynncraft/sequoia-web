@@ -8,33 +8,15 @@ export interface Theme {
   id: string;
   label: string;
   description: string;
-  /** Homepage hero art, a filename under `static/assets/images/`. */
   heroImage: string;
-  /**
-   * Size the hero to the art's 16:9 shape, so a normal desktop window shows the
-   * whole image (the page scrolls a little further) instead of cropping it to the
-   * viewport. Narrow screens still crop the sides.
-   */
   heroFullImage?: boolean;
-  /** The art carries its own wordmark, so the homepage hides the gold title over it. */
   heroHideTitle?: boolean;
-  /** Leave out the gold sparks that drift up over the homepage hero. */
   heroHideSparks?: boolean;
-  /** Leave out the dark vignette that frames the homepage hero, so the art shows at full brightness. */
   heroHideVignette?: boolean;
-  /** Let snow fall over the homepage hero. */
   heroSnow?: boolean;
-  /** A narrower copy for phones, and the full image's width so the browser can choose. */
   heroSmall?: { src: string; width: number; fullWidth: number };
-  /**
-   * Figures cut out of the art, drawn over the bottom fade so they stay sharp to the
-   * edge. Transparent everywhere else, at the same size as `heroImage` so they line up;
-   * `small` matches `heroSmall`.
-   */
   heroForeground?: { src: string; small?: string };
-  /** A few hundred bytes of the art, inlined so the first paint already has its colours. */
   heroPreview?: string;
-  /** Not offered to visitors yet; still usable as the configured default. */
   hidden?: boolean;
 }
 
@@ -86,16 +68,11 @@ export const SELECTABLE_THEMES: readonly Theme[] = THEMES.filter(
   (theme) => !theme.hidden || theme.id === DEFAULT_THEME_ID,
 );
 
-/**
- * Read the cookie into a theme id. An unknown value - a forged cookie, or a
- * theme that has since been retired or hidden - falls back to the default.
- */
 export function parseThemeId(raw: string | null | undefined): string {
   const id = raw?.trim();
   return SELECTABLE_THEMES.some((theme) => theme.id === id) ? (id as string) : DEFAULT_THEME_ID;
 }
 
-/** The theme for an id, falling back to the default so callers never handle a miss. */
 export function themeById(id: string | null | undefined): Theme {
   const wanted = parseThemeId(id);
   return (

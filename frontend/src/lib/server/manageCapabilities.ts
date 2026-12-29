@@ -121,16 +121,6 @@ export async function peekManageCapabilities(
   return capabilities;
 }
 
-/**
- * Strict access for one protected console page - and only that page's area:
- * an events page must not stall on a bag-shop outage (or vice versa) for a
- * capability it never reads. SvelteKit reruns a layout load only when its
- * own dependencies change, so the console layout's capabilities go stale
- * across child navigations - a manager demoted mid-session would keep
- * reading protected data until a full reload. Page loads call this instead
- * of trusting `parent().capabilities`; the layout's copy only drives the
- * sidebar.
- */
 export async function pageAreaAccess(
   fetchImpl: typeof fetch,
   viewer: Viewer | null,

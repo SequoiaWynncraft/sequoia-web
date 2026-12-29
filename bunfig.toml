@@ -1,7 +1,3 @@
-# Bun loads bunfig.toml from the current directory only, so frontend keeps
-# its own [run] policy for app tooling.
-
 [install]
 linker = "isolated"
-# Supply-chain cooldown: only install versions published >= 1 day ago.
 minimumReleaseAge = 86400

@@ -8,19 +8,12 @@
     size = "sm",
     live = true,
   }: {
-    /** The failure to show; null renders nothing (or the saved line). */
     error?: string | null;
-    /** A successful action with a non-fatal follow-up problem. */
     warning?: string | null;
     saved?: boolean;
     savedText?: string;
     compact?: boolean;
     size?: "xs" | "sm";
-    /**
-     * Whether this line announces itself. Set false when the caller moves focus onto the
-     * status after the action: focus already reads the text out, and a live region on top
-     * of that announces the same sentence twice.
-     */
     live?: boolean;
   } = $props();
 </script>

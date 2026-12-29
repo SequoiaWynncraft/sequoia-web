@@ -17,10 +17,6 @@ const BRANCH_KEYS: readonly string[] = POST_BRANCHES.map((branch) => branch.key)
 export const MAX_POST_BODY = 20_000;
 const MAX_SEQ_RANKS = 40;
 
-/**
- * Strict parser for post data crossing a trust boundary: unknown fields are
- * dropped, strings trimmed, instants normalized, empty narrowing omitted.
- */
 export function parseGuildPost(value: unknown): PostParseResult {
   try {
     return { ok: true, post: parsePost(value) };

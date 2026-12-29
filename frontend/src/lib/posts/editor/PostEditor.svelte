@@ -43,7 +43,6 @@
     mode: "create" | "edit";
     initial?: GuildPost | null;
     initialPublished?: boolean;
-    /** Stored version the form loaded from; a save based on an older one is rejected. */
     initialUpdatedAt?: number | null;
     initialFeed?: PostFeed;
     context?: PostFormContext | null;

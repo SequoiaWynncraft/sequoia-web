@@ -66,7 +66,6 @@ export const load: PageServerLoad = async ({ fetch, locals, params, parent }) =>
           : "notMember";
 
   if (event.access === "members" && membership !== "member") {
-    // Typed as the full view so both branches give the page one `data.event` type.
     const teaser: ViewerEvent = eventTeaser(event);
     return {
       event: teaser,

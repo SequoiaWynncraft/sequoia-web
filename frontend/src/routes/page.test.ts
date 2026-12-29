@@ -13,9 +13,6 @@ const { default: HomePage } = await import("./+page.svelte");
 const window = new Window();
 afterAll(() => window.happyDOM.close());
 
-// The cards the removed Services and Statistics sections linked to. Other
-// homepage content may still link under /services or /statistics, such as a
-// Latest announcement at /services/announcements/<slug>.
 const REMOVED_CARD_HREFS = [
   "/services/bagshop",
   "/services/announcements",

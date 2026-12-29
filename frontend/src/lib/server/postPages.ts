@@ -115,8 +115,6 @@ export async function loadPostPage(
   if (!stored || !canSeePost(stored.post, stored.published, postViewer, now)) {
     requestError(locals, 404, "No such post");
   }
-  // 307, not 308: a manager can move a post between feeds, and a cached
-  // permanent redirect would loop once it moves back.
   if (stored.post.feed !== feed) redirect(307, postHref(stored.post));
   const manager = postViewer.tier === "manager";
   return { post: { ...postCard(stored, now, manager), body: stored.post.body }, manager };

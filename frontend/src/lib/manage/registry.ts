@@ -11,12 +11,7 @@ export interface AreaGateCopy {
 export interface ManageArea {
   id: ManageAreaId;
   label: string;
-  /**
-   * The org branch whose members hold this area (leadership holds all), or
-   * null for a cross-branch area whose own service decides access.
-   */
   branch: ManageBranchKey | null;
-  /** Landing page, or null while the branch has no console content yet. */
   href: string | null;
   marker: string;
   links: { label: string; href: string }[];
@@ -162,10 +157,6 @@ export function firstAccessible(capabilities: ManageCapabilities): ManageContent
   return accessibleAreas(capabilities)[0] ?? null;
 }
 
-/**
- * The gate state for the console landing when no area is accessible: a
- * missing session or unreachable authority wins over a plain denial.
- */
 export function landingAccess(capabilities: ManageCapabilities): Exclude<AreaAccess, "granted"> {
   const values = Object.values(capabilities);
   if (values.includes("signin")) return "signin";

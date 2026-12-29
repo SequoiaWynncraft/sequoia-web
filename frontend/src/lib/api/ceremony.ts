@@ -4,16 +4,11 @@ import type { CeremonyAchievement, CeremonyAmbiance, CeremonyRaid, CeremonySeaso
 
 interface CeremonyPreviewBase {
   story_id: string;
-  /** Absent follows the saved schedule on the server right now. */
   season?: CeremonySeason;
-  /** Absent follows the saved schedule on the server right now. */
   ambiance?: CeremonyAmbiance;
   format: "png" | "gif";
-  /** A screen story's film for this preview only. Absent uses the saved choice. */
   film?: string;
-  /** Unsaved crash words for this preview only. Absent uses the saved words. */
   error?: CrashText;
-  /** "welcome" shows the viewer's welcome on the story's carrier instead of the sample award. */
   payload?: "welcome";
 }
 
@@ -23,7 +18,6 @@ export interface CeremonyAchievementPreviewRequest extends CeremonyPreviewBase {
 
 export interface CeremonyLegacyPreviewRequest extends CeremonyPreviewBase {
   tier: CeremonyTier;
-  /** Null is the combined total, shown as All raids. */
   raid?: CeremonyRaid | null;
   count: number;
 }

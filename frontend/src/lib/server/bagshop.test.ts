@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBagshopClient } from "#lib/api/bagshop.js";
 import { bagshopUrl, matchBagshopEndpoint, proxyToBagshop } from "#lib/server/bagshop.js";
 
-// Synthetic identifiers; each is distinctive so a substring search proves it stayed server-side.
 const STAFF_MENTION = "<@100000000000000001>";
 const STAFF_ID = "100000000000000001";
 const CUSTOMER_DISCORD_ID = "200000000000000002";

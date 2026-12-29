@@ -155,7 +155,6 @@
   async function showMessage() {
     if (!compact) return;
     if (page.state.discordDetail !== true) {
-      // Reload restores the picker, but browser history may still hold an old detail marker.
       replaceState("", { ...page.state, discordDetail: false });
       pushState("", { ...page.state, discordDetail: true });
     }

@@ -44,13 +44,6 @@ export interface ProcessedItem {
   declineReason?: string | null;
 }
 
-/**
- * An order as the browser sees it. The bag shop service also returns the
- * customer's Discord id, the claiming staff member's Discord mention and
- * internal message links; the `/api/bagshop` proxy reduces those to this shape
- * (see `toBrowserOrder`), and the pages only need to know whether an order is
- * claimed.
- */
 export interface Order {
   messageId: string;
   orderType: OrderType;
@@ -175,10 +168,6 @@ function isArrayOf<T>(value: unknown, guard: (item: unknown) => item is T): valu
   return Array.isArray(value) && value.every(guard);
 }
 
-/**
- * The error codes the bag shop answers with, and how the client classifies
- * them. The `/api/bagshop` proxy forwards only these codes.
- */
 export const BAGSHOP_ERROR_CODES: Readonly<Record<string, BagshopErrorCode>> = {
   out_of_stock: "out_of_stock",
   all_capped: "all_capped",

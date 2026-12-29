@@ -5,11 +5,6 @@ import { defineConfig, loadEnv, type ConfigEnv } from "vite";
 
 import { contentSecurityPolicy } from "./src/lib/config/csp.ts";
 
-/**
- * The CSP for one Vite invocation. `mode` only picks the env file; whether
- * the app runs as dev (and so defaults to a local API) follows the lifecycle,
- * as SvelteKit's own `dev` does: the dev server, not a build or preview.
- */
 export function securityPolicy({ mode, command, isPreview }: ConfigEnv, envDir = import.meta.dirname) {
   const env = loadEnv(mode, envDir, "PUBLIC_");
   return contentSecurityPolicy(

@@ -27,7 +27,6 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
   };
 };
 
-/** Band progress for live, listed events, read from the stored goal's feed settings. */
 async function loadProgress(
   fetchImpl: typeof fetch,
   entries: HubEntry[],

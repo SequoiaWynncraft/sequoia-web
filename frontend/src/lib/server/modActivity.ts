@@ -1,7 +1,6 @@
 import type { EventDayCount } from "./eventActivity";
 import { sequoiaBackendInternalHeaders, sequoiaBackendOrigin } from "./sequoiaBackend";
 
-/** A calendar-valid YYYY-MM-DD: Date.parse alone normalizes overflow days. */
 function isRealIsoDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00Z`);

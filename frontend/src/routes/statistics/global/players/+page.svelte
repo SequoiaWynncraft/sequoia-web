@@ -34,7 +34,6 @@
   }
 
   function playerHref(entry: GlobalPlayerRankingEntry): string {
-    // UUIDs dodge the 300 selector that reused usernames answer with.
     return `/statistics/global/players/${encodeURIComponent(entry.player_uuid)}`;
   }
 

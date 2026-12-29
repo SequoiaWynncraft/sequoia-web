@@ -12,7 +12,6 @@
   }
 </script>
 
-<!-- A span, not a button: spoilers may hold links, which cannot nest in a button. -->
 {#if revealed}<span class="dm-spoiler dm-spoiler-shown">{@render children()}</span>{:else}<span class="dm-spoiler" role="button" tabindex="0" aria-label="Spoiler, select to reveal" onclick={() => (revealed = true)} onkeydown={reveal}><span class="dm-spoiler-text" aria-hidden="true" inert>{@render children()}</span></span>{/if}
 
 <style>

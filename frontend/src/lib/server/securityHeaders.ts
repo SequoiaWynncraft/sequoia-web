@@ -3,7 +3,6 @@ import { allowsAnyHttpsImage } from "#lib/config/csp.js";
 const BASELINE_HEADERS: Readonly<Record<string, string>> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
-  // Mirrors the CSP's frame-ancestors 'none' for browsers that predate it.
   "x-frame-options": "DENY",
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
