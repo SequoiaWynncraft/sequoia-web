@@ -63,7 +63,7 @@ function stubRoutes(config: {
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   list.mockResolvedValue(config.tracked);
-  vi.stubGlobal("fetch", async (input: string) => {
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname === "/internal/mod-raids/leaderboard") {
       seen.modFrom = url.searchParams.get("from");
@@ -77,6 +77,11 @@ function stubRoutes(config: {
       return json({ entries: config.warEntries ?? [] });
     }
     if (url.pathname === "/internal/credited-raids/leaderboard") {
+      expect(url.origin).toBe("https://backend.test");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer mod");
+      const api = config.tracked.find((event) => event.tracking === "api");
+      expect(url.searchParams.get("from")).toBe(api?.starts_at);
+      expect(url.searchParams.get("to")).toBe(api?.ends_at);
       return json({ entries: config.apiEntries ?? [] });
     }
     return new Response("not found", { status: 404 });

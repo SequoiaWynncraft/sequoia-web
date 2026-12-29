@@ -58,6 +58,7 @@ const { events, board } = await pg.begin("ISOLATION LEVEL REPEATABLE READ READ O
            to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
     FROM raid_events ORDER BY starts_at DESC, id
   `;
+  if (events.length < 14) throw new Error("Missing historical trackers");
   const api = events.filter((event) => event.tracking === "api");
   strictEqual(api.length, 1);
   strictEqual(api[0].starts_at, "2026-07-04T00:00:00.000000Z");
