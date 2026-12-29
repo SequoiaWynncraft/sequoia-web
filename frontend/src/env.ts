@@ -47,6 +47,10 @@ export const variables = defineEnvVars({
   },
   LEAF_BASE_URL: { schema: optional, description: "Leaf service origin; defaults to https://leaf.seqwawa.com." },
   BAGSHOP_API_URL: { schema: optional, description: "Internal bag shop bot HTTP API origin." },
+  BAGSHOP_JWT_SECRET: {
+    schema: optional,
+    description: "Dedicated Bagshop JWT_SECRET shared only with the bot. Use 64 random ASCII characters.",
+  },
   SEQUOIA_DISCORD_MANAGEMENT_URL: {
     schema: optional,
     description: "Private Sierra management listener origin.",
