@@ -3,7 +3,6 @@ import type { Cookies } from "@sveltejs/kit";
 
 import { parseInstant } from "#lib/events/instant.js";
 import type { TrackerKind } from "#lib/events/types.js";
-import type { Viewer } from "#lib/site/viewer.js";
 
 import { recordAudit } from "./auditLog";
 import { trackerOption } from "./eventFormContext";
