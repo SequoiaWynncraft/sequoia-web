@@ -22,6 +22,7 @@ export const load: PageServerLoad = async ({ fetch, parent }) => {
 
   return {
     groups,
+    signedOut: audience === "anonymous",
     manager: audience === "manager",
     progress: loadProgress(fetch, visible, now),
   };

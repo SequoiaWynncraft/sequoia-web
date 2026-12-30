@@ -41,7 +41,7 @@ export function parseGuildStats(value: unknown, generatedAt?: string): GuildStat
       level: requiredNumber(value.level),
       xp_percent: requiredNumber(value.xpPercent),
       territories: requiredNumber(value.territories),
-      wars: requiredNumber(value.wars),
+      wars: requiredNumber(value.wars ?? 0),
       raids: requiredNumber(value.raids),
       created: stringValue(value.created) ?? null,
       online_now: requiredNumber(value.online),
