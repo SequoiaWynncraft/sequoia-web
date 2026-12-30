@@ -22,7 +22,6 @@ export const HEALTHS: readonly number[] = [
   2_580_000, 2_940_000, 3_300_000,
 ];
 
-/** Damage reduction percentage per defense upgrade level (0-11). */
 export const DEFENSES: readonly number[] = [
   10, 40, 55, 62.5, 70, 75, 79, 82, 84, 86, 88, 90,
 ];
@@ -54,12 +53,6 @@ export const HQ_EXTERNAL_BONUS = 0.25;
 const clampLevel = (level: number, max: number): number =>
   Math.min(Math.max(Math.trunc(level), 0), max);
 
-/**
- * Apply connection and HQ multipliers to a base stat value.
- *
- * `connections` = number of allied-owned connected territories.
- * `externals` = number of allied-owned territories reachable within 3 hops.
- */
 export function calcStat(
   base: number,
   isHq: boolean,
@@ -159,14 +152,6 @@ export function defenseRating(index: number): DefenseRating {
   return { label: "Very High", color: "#50c8dc" };
 }
 
-/**
- * How far from .5 the scaled remainder may sit and still count as a tie.
- *
- * `value * scale` rounds, so an exact half can arrive as x.5000000000000002 and
- * miss a `=== 0.5` test. The remainder is always in [0, 1), so the window is
- * scale-independent, and at these magnitudes the error is ~1e-15. The tradeoff:
- * a value genuinely 1e-10 past a half is now rounded as if it were a tie.
- */
 const TIE_EPSILON = 1e-9;
 
 function toFixedHalfEven(value: number, digits: number): string {

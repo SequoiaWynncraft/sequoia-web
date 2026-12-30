@@ -32,7 +32,6 @@ export function messageLink(entry: Pick<AuditEntry, "source" | "detail" | "actio
   return null;
 }
 
-/** `key` identifies the row when labels can repeat; it defaults to the label. */
 export interface AuditChange { label: string; before: string; after: string; key?: string }
 
 const WELCOME_LABELS: Record<string, string> = {

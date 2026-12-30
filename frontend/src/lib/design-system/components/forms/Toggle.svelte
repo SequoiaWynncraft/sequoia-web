@@ -19,8 +19,6 @@
   );
 </script>
 
-<!-- The hint sits OUTSIDE the label (a label's descendants become part of
-     the checkbox's accessible NAME) and describes the input instead. -->
 <div class="toggle">
   <label class="check">
     <input

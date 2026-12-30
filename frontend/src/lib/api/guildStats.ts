@@ -15,7 +15,6 @@ export function guildRankLabel(rank: string): string {
   return GUILD_RANK_LABELS[rank as GuildRankName] ?? rank;
 }
 
-/** Ladder position of an in-game rank - higher is more senior, owner highest. */
 export function guildRankOrder(rank: GuildRankName): number {
   return GUILD_RANKS.length - 1 - GUILD_RANKS.indexOf(rank);
 }

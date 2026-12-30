@@ -73,7 +73,6 @@
       value: (member) => member.username,
       sortValue: (member) => member.username.toLowerCase(),
       avatar: (member) => nmsrFace(member.uuid ?? member.username, 22),
-      // UUIDs dodge the 300 selector that reused usernames answer with.
       href: (member) =>
         `/statistics/global/players/${encodeURIComponent(member.uuid ?? member.username)}`,
     },

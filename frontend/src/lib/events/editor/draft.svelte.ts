@@ -1134,11 +1134,6 @@ export class EventDraft {
     }
     if (action.search.includes("rollRaffle")) {
       this.rollError = null;
-      // Mark the roll in flight here, not in the button's onclick: disabling a
-      // submit button from within its own click handler makes Svelte flush the
-      // `disabled` update before the browser dispatches the submit, cancelling
-      // it. By the time enhance calls submit, the submission is already ours to
-      // keep, so disabling the buttons now is safe.
       this.rollingId = String(formData.get("rollTarget") ?? "pending");
       return async ({ result, update }) => {
         if (result.type === "success") {

@@ -19,11 +19,8 @@ export type PostViewerTier = "anonymous" | "signedIn" | "member" | "manager";
 
 export interface PostViewer {
   tier: PostViewerTier;
-  /** In-game rank from the fresh roster; null off-roster. */
   guildRank: GuildRankName | null;
-  /** Sequoia rank label; null when unlinked or unverifiable. */
   seqRank: string | null;
-  /** Branches held as a full member; empty when unlinked or unverifiable. */
   branches: string[];
 }
 
@@ -54,7 +51,6 @@ function isNarrowed(audience: PostAudience): boolean {
   );
 }
 
-/** Whether the audience rules alone admit this viewer, ignoring status. */
 export function audienceAdmits(audience: PostAudience, viewer: PostViewer): boolean {
   if (viewer.tier === "manager") return true;
   switch (audience.tier) {
@@ -78,10 +74,6 @@ export function audienceAdmits(audience: PostAudience, viewer: PostViewer): bool
   }
 }
 
-/**
- * Managers see everything, including drafts, scheduled, and expired posts;
- * everyone else sees only live posts their audience admits.
- */
 export function canSeePost(
   post: GuildPost,
   published: boolean,
@@ -92,7 +84,6 @@ export function canSeePost(
   return postStatus(post, published, now) === "live" && audienceAdmits(post.audience, viewer);
 }
 
-/** Short badge for managers; null for a post everyone can read. */
 export function audienceChip(audience: PostAudience): string | null {
   switch (audience.tier) {
     case "everyone":

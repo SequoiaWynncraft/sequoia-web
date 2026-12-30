@@ -14,9 +14,7 @@
   }: {
     scopes: Scope[];
     active: string;
-    /** Link mode: chips navigate (server-driven pages). */
     href?: ((key: string) => string) | null;
-    /** Select mode: chips switch state in place (client-driven views). */
     onselect?: ((key: string) => void) | null;
     note?: string | null;
     label?: string;

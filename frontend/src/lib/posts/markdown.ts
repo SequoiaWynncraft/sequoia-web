@@ -1,10 +1,3 @@
-/**
- * Supported: blank-line paragraphs (a single newline is a line break), `#`/`##`
- * and `###` headings, `-`/`*` and `1.` lists, `>` quotes, **bold**, *italic* or
- * _italic_, `code`, [text](url), :emoji: from the Sequoia catalog, and backslash
- * escapes. Anything else is text.
- */
-
 import { emojiAt } from "#lib/emoji/catalog.js";
 
 export type Inline =
@@ -202,11 +195,9 @@ function parseLink(text: string, start: number): { node: Inline; end: number } |
 
 const SITE_BASE = "https://placeholder.invalid";
 
-/** http(s) and site-relative paths only - never javascript:, data:, or protocol-relative. */
 export function safeHref(raw: string): { href: string; external: boolean } | null {
   const href = raw.trim();
   if (href.startsWith("/")) {
-    // Browsers strip tabs/newlines before navigating, so "/\t/evil" would become "//evil".
     if (href.startsWith("//") || href.includes("\\") || /[\s\p{Cc}]/u.test(href)) return null;
     try {
       return new URL(href, SITE_BASE).origin === SITE_BASE ? { href, external: false } : null;

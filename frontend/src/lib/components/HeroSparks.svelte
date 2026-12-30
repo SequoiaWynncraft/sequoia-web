@@ -3,7 +3,6 @@
 
   type Spark = { x: number; size: number; rise: number; start: number; twinkle: number };
 
-  /** Added after hydration: decoration has no place in the first paint's bytes. */
   let sparks = $state<Spark[]>([]);
   let resting = $state(false);
   let field: HTMLElement;
@@ -16,7 +15,6 @@
         x: Math.random() * 100,
         size: 0.8 + Math.random() * 3.2,
         rise,
-        // A negative delay starts each spark part way up, so the field begins full.
         start: -Math.random() * rise,
         twinkle: -Math.random() * 3.2,
       };
@@ -49,7 +47,6 @@
     container-type: size;
   }
 
-  /* Transform and opacity only, so the compositor runs them off the main thread. */
   span {
     position: absolute;
     top: 100%;
@@ -68,7 +65,6 @@
     animation-play-state: paused;
   }
 
-  /* Also covers the setting being switched on after the sparks were added. */
   @media (prefers-reduced-motion: reduce) {
     .field {
       display: none;

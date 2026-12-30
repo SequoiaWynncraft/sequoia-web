@@ -37,7 +37,6 @@ export interface GlobalPlayerRankingEntry {
 export interface GlobalPlayerRankings {
   metric: string;
   range: string;
-  /** Inclusive UTC day window; null on lifetime boards. */
   from: string | null;
   to: string | null;
   data_since: string | null;

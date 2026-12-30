@@ -28,8 +28,6 @@ export function wedgePath(
   startDeg: number,
   endDeg: number,
 ): string {
-  // A single-wedge wheel spans the full circle, which an arc can't express -
-  // draw it as two half-circle arcs instead.
   if (endDeg - startDeg >= 360) {
     const top = point(cx, cy, radius, 0);
     const bottom = point(cx, cy, radius, 180);

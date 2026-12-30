@@ -167,7 +167,6 @@ describe("raffle stage stream", () => {
     expect(snapshot).toContain(ENTRANT_UUID);
     expectOnlyRenderedEventData(snapshot);
 
-    // A fresh draw is published with its event slug and drawer attached.
     publish("fixture-event", { type: "roll", now: 0, roll: storedRoll({ rollId: "roll-2", state: "spinning" }) });
     const live = await next();
     expect(live).toContain('"rollId":"roll-2"');

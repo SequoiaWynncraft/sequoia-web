@@ -16,10 +16,6 @@
     if (destination) location.href = destination;
   });
 
-  // A document keeps the CSP it was loaded with, so crossing the Discord
-  // editors' wider image policy needs a new document. onNavigate runs once every
-  // beforeNavigate guard has allowed the navigation and the history entry is in
-  // place (pushed, replaced or traversed), so reloading it keeps history intact.
   onNavigate(({ from, to }) => {
     if (!from || !to || allowsAnyHttpsImage(from.url.pathname) === allowsAnyHttpsImage(to.url.pathname)) return;
     location.reload();

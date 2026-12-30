@@ -7,12 +7,6 @@ export function serverIsRetiring() {
   return process.env[RETIRING_ENV] === "1";
 }
 
-/**
- * @param {import("node:http").Server} httpServer
- * @param {NodeJS.Process} signals
- * @param {() => void} retire
- * @param {{ proxyDrainMs?: number, markRetiring?: () => void }} [options]
- */
 export function trackServerRetirement(httpServer, signals, retire, options = {}) {
   let activeResponses = 0;
   let activeHandlers = 0;

@@ -10,16 +10,6 @@ import type {
   RaffleWinner,
 } from "./types";
 
-/**
- * The browser contracts for events: the hub, the homepage band, the detail
- * page and the raffle stage. A stored `GuildEvent` also carries configuration
- * only the editor and the server use - raffle eligibility (manual
- * include/exclude names and UUIDs, rules, ticket weights), ticket maths, how
- * each winner was chosen, tracker and activity-feed settings. None of that is
- * rendered for a viewer, so every field below is copied explicitly, nested
- * objects included: a field added to `GuildEvent` stays server-side until it
- * is added here on purpose. Managers edit the full event under /manage/events.
- */
 export type ViewerRaffleWinner = Pick<RaffleWinner, "slot" | "username" | "player_uuid">;
 
 export type ViewerRaffle = Pick<EventRaffle, "id" | "prize" | "winnerCount" | "icon" | "wheelStyle" | "drawnAt"> & {
@@ -28,7 +18,6 @@ export type ViewerRaffle = Pick<EventRaffle, "id" | "prize" | "winnerCount" | "i
 
 export type ViewerEventGoal = Pick<EventGoal, "metricLabel" | "milestones" | "finalTotal" | "milestoneStyle">;
 
-/** What a locked (members-only) event shows to a visitor who can't open it. */
 export type EventTeaser = Pick<
   GuildEvent,
   "slug" | "name" | "tagline" | "access" | "theme" | "icon" | "startsAt" | "endsAt" | "about"
@@ -40,13 +29,11 @@ export type ViewerEvent = EventTeaser &
     raffles?: ViewerRaffle[];
   };
 
-/** A band on the events hub. */
 export type HubEvent = Pick<EventTeaser, "slug" | "name" | "tagline" | "access" | "theme" | "icon" | "startsAt" | "endsAt"> & {
   goal?: ViewerEventGoal;
   draft?: true;
 };
 
-/** A card in the homepage "Latest" row. */
 export type HomepageEvent = Pick<EventTeaser, "slug" | "name" | "tagline" | "theme" | "startsAt" | "endsAt">;
 
 export function eventTeaser(event: GuildEvent): EventTeaser {
@@ -69,11 +56,6 @@ export function homepageEvent(event: GuildEvent): HomepageEvent {
   });
 }
 
-/**
- * The stored goal a hub band shows: a public event's primary goal. Members-only
- * goals stay behind the event page's gate. The hub's progress loader reads the
- * feed settings from this stored goal before the band is projected.
- */
 export function hubGoal(event: GuildEvent): EventGoal | undefined {
   return event.access === "public" ? event.goals?.[0] : undefined;
 }
@@ -90,7 +72,6 @@ export function hubEvent(event: GuildEvent, published = true): HubEvent {
 }
 
 export interface ViewerEventOptions {
-  /** `raffleId:slot` keys whose wheel is still spinning; their winners stay hidden until it settles. */
   spinningSlots?: readonly string[];
 }
 
@@ -159,7 +140,6 @@ function viewerRaffle(raffle: EventRaffle, spinning: ReadonlySet<string>): Viewe
   });
 }
 
-/** Drops undefined-valued keys so the serialized page data only names fields that are set. */
 function defined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as T;
 }

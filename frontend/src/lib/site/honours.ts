@@ -20,16 +20,11 @@ export interface HonourBadge {
 }
 
 export interface PlayerHonours {
-  /** Org rank label (Leafkin → Treant, Yggdrasil); null for allies and unranked members. */
   rank: string | null;
-  /** Primary color of the authoritative Discord rank role, when configured. */
   rankColor: string | null;
   insignia: { tier: BadgeTier; assetUrl: string | null } | null;
-  /** Org leadership label (The Root, Branchmaster, ...); null when none or same as rank. */
   leadership: string | null;
-  /** Short branch names, trainee-marked ("Development (trainee)"). */
   branches: string[];
-  /** War honours held, highest tier first. */
   warHonours: { tier: BadgeTier }[];
   badges: HonourBadge[];
 }

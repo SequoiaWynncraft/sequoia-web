@@ -1,31 +1,15 @@
-<!--
-  Snowfall over the homepage hero, drawn to sit in the art: soft round flakes in the
-  painting's own snow colours (no glyphs, no glow), light enough that faces stay clear.
-
-  Each depth is one element tiled with a picture of flakes. The tile is drawn once; the
-  element slides down by exactly one tile and loops, and sways side to side like wind.
-  Both are transform animations, so the browser runs them off the main thread: three
-  moving layers, whatever the flake count.
-
-  The flakes are drawn after hydration, so they add nothing to the first paint's HTML.
--->
 <script lang="ts">
   import { onMount } from "svelte";
 
   interface Layer {
     name: string;
-    /** Tile side in CSS pixels at the reference width; flakes repeat at this spacing. */
     tile: number;
     count: number;
-    /** Flake radius range, in CSS pixels. */
     radius: [number, number];
     opacity: [number, number];
-    /** Seconds to fall one tile. */
     fall: number;
-    /** Seconds for one sway out and back, and how far it goes. */
     sway: number;
     swayAmount: number;
-    /** Soft edge, as an SVG blur; the near flakes are out of focus. */
     blur: number;
   }
 
@@ -34,10 +18,8 @@
     { name: "mid", tile: 520, count: 34, radius: [1.7, 2.6], opacity: [0.7, 0.95], fall: 20, sway: 7, swayAmount: 18, blur: 0.4 },
     { name: "near", tile: 760, count: 12, radius: [3.4, 4.8], opacity: [0.8, 0.95], fall: 14, sway: 5.5, swayAmount: 28, blur: 0.9 },
   ];
-  // The art's lit snow and its blue shade (sampled from winter_scene), so flakes match the ground.
   const COLOURS = ["#f0f1f5", "#e4e9f1", "#cfdbe8"];
 
-  // A fixed seed, so the same flakes come back on every visit.
   let seed = 0x5e9_0a11;
   function next() {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -48,7 +30,6 @@
   const between = ([min, max]: [number, number]) => min + next() * (max - min);
   const r1 = (n: number) => Math.round(n * 10) / 10;
 
-  /** One tile of flakes as an SVG data URL. Flakes near an edge are drawn again across it, so tiles meet without a seam. */
   function tile(layer: Layer) {
     const s = layer.tile;
     const dots: string[] = [];
@@ -103,10 +84,8 @@
     z-index: 10;
     overflow: hidden;
     pointer-events: none;
-    /* Bigger screens show the art bigger, so the flakes grow with it. */
     --scale: 1;
     animation: arrive 2.5s ease-out both;
-    /* Flakes come out from under the top bar and settle into the snow at the bottom. */
     mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 80%, transparent 100%);
   }
 
@@ -125,7 +104,6 @@
   .layer {
     --size: calc(var(--tile) * var(--scale));
     position: absolute;
-    /* One tile above the top and room to sway, so the loop never shows an edge. */
     top: calc(var(--size) * -1);
     bottom: 0;
     left: calc(var(--sway-amount) * -1);
@@ -133,7 +111,6 @@
     background-image: var(--tile-image);
     background-size: var(--size) var(--size);
     will-change: transform, translate;
-    /* translate falls, transform sways: two properties, so the two motions don't fight. */
     animation:
       fall var(--fall) linear infinite,
       sway var(--sway) ease-in-out infinite alternate;

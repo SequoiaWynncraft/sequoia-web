@@ -118,12 +118,9 @@ async function loadSearch(fetchImpl: typeof fetch, query: string): Promise<Guild
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(8000),
   });
-  // The search API 404s when nothing matches.
   if (response.status === 404) return [];
   if (!response.ok) throw new Error(`Wynncraft search failed with status ${response.status}.`);
   const payload = (await response.json()) as Record<string, unknown>;
-  // Name matches and prefix/tag matches arrive in separate maps, both keyed
-  // by guild uuid - merge them so searching by tag works.
   const byUuid = new Map<string, unknown>();
   for (const source of [payload.guilds, payload.guildsPrefix]) {
     if (typeof source !== "object" || source === null) continue;

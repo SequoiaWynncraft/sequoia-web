@@ -9,7 +9,6 @@ export interface AchievementCategory {
   key: string;
   kind: string;
   label: string;
-  /** Null with `unknown` means the source has no observation yet, never zero. */
   value: number | null;
   unknown: boolean;
   level: number;
@@ -22,7 +21,6 @@ export interface AchievementAward {
   award_id: string | null;
   key: string;
   label: string;
-  /** Null means the award was recorded before earn times were tracked. */
   earned_at: string | null;
 }
 
@@ -88,7 +86,6 @@ function parseAward(value: unknown): AchievementAward | null {
   };
 }
 
-/** Malformed rows are dropped; a malformed envelope is null. */
 export function parseAchievementProgress(value: unknown): AchievementProgress | null {
   if (!isRecord(value) || !isRecord(value.player) || !isString(value.player.uuid) || !isString(value.player.username)) return null;
   if (!Array.isArray(value.categories) || !Array.isArray(value.history)) return null;
@@ -114,7 +111,6 @@ export function achievementGroups(categories: AchievementCategory[]): Achievemen
   return [...groups.values()];
 }
 
-/** Share of the way from the last reached step to the next one, 0 to 1. Null when there is nothing to fill. */
 export function achievementFraction(category: AchievementCategory): number | null {
   if (category.unknown || category.value === null) return null;
   if (!category.next) return category.ladder.length > 0 ? 1 : null;
@@ -145,7 +141,6 @@ export function achievementNext(category: AchievementCategory): string {
   return `Next: ${category.next.label} at ${number.format(category.next.at)}`;
 }
 
-/** Newest first. Awards recorded before tracking have no time and follow the dated ones. */
 export function achievementHistory(history: AchievementAward[]): AchievementAward[] {
   return history
     .map((award, index) => ({ award, index, time: award.earned_at ? Date.parse(award.earned_at) : null }))

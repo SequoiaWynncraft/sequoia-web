@@ -7,7 +7,6 @@ vi.mock("#lib/server/sequoiaBackend.js", () => ({ sequoiaBackendOrigin: () => "h
 
 const { parseLeafRates, parseRequestPrices, rateParts } = await import("#lib/server/leafGuide.js");
 
-/** A fresh copy of the module, so each test starts with nothing remembered. */
 async function freshGuide() {
   vi.resetModules();
   return (await import("#lib/server/leafGuide.js")).loadLeafGuide;

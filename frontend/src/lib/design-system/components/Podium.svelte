@@ -3,9 +3,7 @@
 
   export interface PodiumEntry {
     name: string;
-    /** NMSR identifier - uuid preferred, username works. */
     ident: string;
-    /** Formatted metric line, e.g. "23,991 raids". */
     value: string;
     href: string;
   }
@@ -15,9 +13,7 @@
     max = 3,
     label = "Top members",
   }: {
-    /** Pre-sorted, best first. Fewer than three renders nothing. */
     entries: PodiumEntry[];
-    /** 3 or 5; slots beyond third hide on narrow viewports. */
     max?: 3 | 5;
     label?: string;
   } = $props();

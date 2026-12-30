@@ -5,7 +5,6 @@
     onkeydown,
   }: {
     value: string;
-    /** Accessible name prefix, e.g. "Start". */
     name: string;
     onkeydown?: (event: KeyboardEvent) => void;
   } = $props();
@@ -37,9 +36,6 @@
     const normalized = normalizeTime(input.value);
     if (normalized) input.value = normalized;
     if (!datePart) return;
-    // An invalid time must fail validation loudly. Never store the raw text:
-    // Date.parse accepts "T24:00Z" as next-day midnight, silently shifting
-    // the date - the placeholder below parses to NaN everywhere.
     value = `${datePart}T${normalized ?? "--:--"}`;
   }
 

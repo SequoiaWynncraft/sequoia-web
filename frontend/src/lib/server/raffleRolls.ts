@@ -11,13 +11,6 @@ export interface RaffleRoll extends StageRoll {
   pending: boolean;
 }
 
-/**
- * Projects a roll onto the public wire shape. Structural typing would happily
- * serialize extra fields - a persisted roll's `createdBy` is a manager's
- * Discord id, and a freshly drawn one also names its event - so everything the
- * stage loads, snapshots or streams goes through this explicit pick, entrants
- * and winner included.
- */
 export function toStageRoll(roll: StageRoll): StageRoll {
   return {
     rollId: roll.rollId,
@@ -38,11 +31,6 @@ function toStageEntrant(entrant: StageEntrant): StageEntrant {
   return { player_uuid: entrant.player_uuid, username: entrant.username, tickets: entrant.tickets };
 }
 
-/**
- * The one place stage messages become wire bytes. Publishers hand over
- * whatever roll they hold (a fresh draw still names its event); only the
- * fields in `StageMessage` leave, and the server clock is stamped on send.
- */
 export function toStageMessage(message: StageMessage): StageMessage {
   switch (message.type) {
     case "snapshot":

@@ -1,11 +1,7 @@
-// RFC 3339 permits lowercase `t` and `z`.
 const RFC3339 = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:(Z)|([+-])(\d{2}):(\d{2}))$/i;
 
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-// `Date.parse` cannot serve as the gate: it rolls impossible dates forward
-// (Feb 30 becomes Mar 2), treats hour 24 as the next midnight, and accepts
-// slash or space separators and month names.
 export function parseInstant(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const match = RFC3339.exec(value.trim());
@@ -22,7 +18,6 @@ export function parseInstant(value: unknown): string | null {
 
   const offset = (match[9] === "-" ? -1 : 1) * (offsetHours * 60 + offsetMinutes);
   const instant = new Date(0);
-  // setUTCFullYear, unlike Date.UTC, does not map years 0-99 onto the 1900s.
   instant.setUTCFullYear(year, month - 1, day);
   instant.setUTCHours(hour, minute - offset, second, Number(fraction.slice(0, 3).padEnd(3, "0")));
   return instant.toISOString();

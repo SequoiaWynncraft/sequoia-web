@@ -20,8 +20,6 @@
   } = $props();
 
   let dialog: HTMLDialogElement;
-  // Native dialogs take no accessible name from descendant headings - wire
-  // the title to the dialog explicitly.
   const titleId = $props.id();
 
   export function open() {
