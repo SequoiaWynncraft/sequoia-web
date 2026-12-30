@@ -26,7 +26,7 @@ mise run build
 These tasks cover the frontend and the Rust tracker. To check just the website, use
 `mise run check:web`, `mise run test:web` and `mise run build:web`.
 The tracker integration tests need a separate disposable PostgreSQL instance and
-`TEST_DATABASE_URL`. Run them with `mise run test:integration`.
+`TEST_DATABASE_URL` with a role that can create databases. Run them with `mise run test:integration`.
 
 ## Layout
 
