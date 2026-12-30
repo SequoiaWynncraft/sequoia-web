@@ -148,7 +148,10 @@ function isGuildPayload(value: unknown): value is GuildPayload {
   const members = record.members;
   if (typeof members !== "object" || members === null) return false;
   if (typeof (members as Record<string, unknown>).total !== "number") return false;
-  return ["level", "xpPercent", "territories", "wars", "raids", "online"].every(
-    (field) => typeof record[field] === "number",
+  return (
+    (record.wars === null || typeof record.wars === "number") &&
+    ["level", "xpPercent", "territories", "raids", "online"].every(
+      (field) => typeof record[field] === "number",
+    )
   );
 }

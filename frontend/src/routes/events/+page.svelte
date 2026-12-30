@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { BRAND, pageTitle } from "#lib/site/brand.js";
+  import { webAuthStartUrl } from "#lib/site/webAuth.js";
   import PageHeader from "#lib/components/PageHeader.svelte";
+  import Button from "#lib/design-system/components/Button.svelte";
   import SectionLabel from "#lib/design-system/components/SectionLabel.svelte";
   import EventSky from "#lib/events/components/EventSky.svelte";
   import EventMeta from "#lib/events/components/EventMeta.svelte";
@@ -33,6 +36,17 @@
   <PageHeader kicker={BRAND.name} title="Events" />
   {#if data.manager}
     <a class="ev-manage-link focus-ring" href="/manage/events">◆ Manage</a>
+  {/if}
+
+  {#if data.signedOut}
+    <section class="ev-gate">
+      <h2>Sign in to see guild events</h2>
+      <Button href={webAuthStartUrl(page.url.href)}>Sign in</Button>
+    </section>
+  {:else if shelves.length === 0}
+    <section class="ev-gate">
+      <h2>No events to show you right now</h2>
+    </section>
   {/if}
 
   {#each shelves as shelf (shelf.status)}
@@ -102,6 +116,24 @@
 
   .ev-manage-link:hover {
     color: var(--color-gold);
+  }
+
+  .ev-gate {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    max-width: 520px;
+    margin: 52px auto;
+    padding: 40px 30px;
+    border: 1px solid var(--color-border-subtle);
+    text-align: center;
+  }
+
+  .ev-gate h2 {
+    margin: 0;
+    color: var(--text-heading);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-regular);
   }
 
   .ev-shelf {

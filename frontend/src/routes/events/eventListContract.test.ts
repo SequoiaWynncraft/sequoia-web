@@ -11,7 +11,7 @@ import {
 import type { Viewer } from "#lib/site/viewer.js";
 
 const H = vi.hoisted(() => ({
-  audience: "member" as "member" | "manager",
+  audience: "member" as "anonymous" | "member" | "manager",
   progressGoals: [] as EventGoal[],
 }));
 
@@ -43,7 +43,7 @@ async function runHub() {
   const data = (await (hub.load as unknown as (input: unknown) => Promise<unknown>)({
     fetch,
     parent: async () => ({ viewer }),
-  })) as { groups: { live: { slug: string; goal?: unknown }[] }; progress: Promise<Record<string, number | null>> };
+  })) as { signedOut: boolean; groups: { live: { slug: string; goal?: unknown }[] }; progress: Promise<Record<string, number | null>> };
   return { ...data, progress: await data.progress };
 }
 
@@ -58,7 +58,17 @@ describe("event hub data", () => {
     expectOnlyRenderedEventData(JSON.stringify(data));
   });
 
+  it("asks a signed-out visitor to sign in instead of showing an empty page", async () => {
+    H.audience = "anonymous";
+
+    const data = await runHub();
+
+    expect(data.signedOut).toBe(true);
+    expect(data.groups.live).toEqual([]);
+  });
+
   it("still measures band progress from the stored goal's feed", async () => {
+    H.audience = "member";
     H.progressGoals = [];
 
     const data = await runHub();
