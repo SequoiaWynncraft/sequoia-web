@@ -29,7 +29,6 @@
   const theme = $derived(themeById(page.data.theme));
   let heroImage: HTMLImageElement | undefined = $state();
   let heroForeground: HTMLImageElement | undefined = $state();
-  // A slight zoom hides the parallax edge, but it would crop art shown whole, so that art skips the parallax.
   const heroScale = $derived(theme.heroFullImage ? 1 : 1.045);
   let statsSection: HTMLElement;
   let refreshedHomepageStats = $state<HomepageStats | null>(null);
@@ -40,7 +39,6 @@
 
   let refreshedBranchmasters = $state<BranchmasterMember[] | null>(null);
 
-  // The server may answer from a stale cache; only then ask for fresh numbers.
   onMount(() => {
     let cancelled = false;
     void data.branchmasters.then((roster) => {
@@ -84,7 +82,6 @@
     };
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Art shown whole has no zoom to hide the shift, so skip the scroll listener and RAF loop.
     if (reducedMotion || fullImage) {
       setTransform(0);
       return;
@@ -298,7 +295,6 @@
     <HeroSnow />
   {/if}
   {#if theme.heroHideTitle}
-    <!-- Kept for screen readers and the document outline; the art shows the name. -->
     <h1 class="seq-visually-hidden">{BRAND.name}</h1>
   {:else}
     <div class="seq-hero-content">

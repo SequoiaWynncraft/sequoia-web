@@ -86,11 +86,6 @@ const list: ParserRule = {
   },
 };
 
-/**
- * The parser's heading and subtext rules test the last regex group of the
- * previous capture instead of its last character, so a heading directly after
- * a quote or list is missed. Discord renders it; decide line starts here.
- */
 function atLineStart(rule: ParserRule): ParserRule {
   return {
     ...rule,

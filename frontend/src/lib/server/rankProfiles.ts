@@ -114,11 +114,6 @@ export function memberRanksByUuid(
   return entries;
 }
 
-/**
- * Narrows a rank map to the players a page lists. `memberRanksByUuid` covers
- * every linked profile, including people no longer on the roster, while the
- * browser only looks up the rows it renders - by the same lower-cased UUID.
- */
 export function ranksForPlayers(
   ranks: Record<string, MemberRankEntry>,
   players: readonly { uuid: string | null }[],

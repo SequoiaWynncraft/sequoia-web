@@ -78,10 +78,6 @@ export function navToggleIds(): string[] {
   ]);
 }
 
-/**
- * Read the cookie into the list of hidden entry ids. A missing cookie means the
- * viewer never chose, so the defaults apply; unknown ids are dropped.
- */
 export function parseHiddenNav(raw: string | null | undefined): string[] {
   if (!raw) return [...DEFAULT_HIDDEN_NAV];
   if (raw === NOTHING_HIDDEN) return [];
@@ -92,7 +88,6 @@ export function parseHiddenNav(raw: string | null | undefined): string[] {
     .filter((id) => known.has(id));
 }
 
-/** Serialize hidden ids for the cookie, keeping "show everything" distinct from "never chose". */
 export function serializeHiddenNav(hidden: Iterable<string>): string {
   const known = new Set(navToggleIds());
   const ids = [...new Set(hidden)].filter((id) => known.has(id));
@@ -136,12 +131,6 @@ function groupItemPaths(path: string): string[] | null {
   return null;
 }
 
-/**
- * Filter an overview page's card grid the same way as the navbar. A card that
- * points at a group (`/statistics/global`) also goes when every page under it
- * is hidden.
- * Filtering everything away hands back the original list.
- */
 export function visibleCards(cards: NavLeaf[], hidden: Iterable<string>): NavLeaf[] {
   const hiddenIds = new Set(hidden);
   const visible = cards.filter((card) => {

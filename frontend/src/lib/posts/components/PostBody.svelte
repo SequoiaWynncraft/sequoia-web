@@ -8,7 +8,6 @@
   const blocks = $derived(parseMarkdown(source));
 </script>
 
-<!-- Kept on one line: whitespace between the branches would render as stray spaces. -->
 {#snippet inline(nodes: Inline[])}{#each nodes as node, index (index)}{#if node.type === "text"}{node.text}{:else if node.type === "break"}<br />{:else if node.type === "code"}<code>{node.text}</code>{:else if node.type === "emoji"}<Emoji name={node.name} />{:else if node.type === "strong"}<strong>{@render inline(node.children)}</strong>{:else if node.type === "em"}<em>{@render inline(node.children)}</em>{:else if node.external}<a href={node.href} target="_blank" rel="noreferrer">{@render inline(node.children)}</a>{:else}<a href={node.href}>{@render inline(node.children)}</a>{/if}{/each}{/snippet}
 
 <div class="post-body">

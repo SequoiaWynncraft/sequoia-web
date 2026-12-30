@@ -7,7 +7,6 @@ function absoluteReturnTo(returnTo?: string): string {
   return new URL(returnTo ?? page.url.href, page.url.href).href;
 }
 
-/** Starts the website sign-in flow and returns to the given page (default: the current one). */
 export function webAuthStartUrl(returnTo?: string): string {
   return `${AUTH_BASE}/start?return_to=${encodeURIComponent(absoluteReturnTo(returnTo))}`;
 }

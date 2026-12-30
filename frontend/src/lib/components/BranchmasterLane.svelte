@@ -12,40 +12,26 @@
     label: string;
   } = $props();
 
-  /** Cards drift this fast, in CSS pixels a second. */
   const SPEED = 42;
 
   let lane: HTMLElement;
   let track: HTMLElement;
-  /** Width of one full set of cards, gap included; the animation moves exactly this far. */
   let unit = $state(0);
-  /**
-   * Enough sets that the lane never shows an empty edge. The first is the real one;
-   * the rest are hidden from screen readers but stay hoverable and draggable.
-   */
   let copies = $state(2);
   let offscreen = $state(false);
   let dragging = $state(false);
-  /** Where the animation resumes after a drag, as a negative delay in seconds. */
   let resumeAt = $state(0);
   const duration = $derived(unit / SPEED);
 
   let dragX = 0;
   let dragFrom = 0;
   let offset = 0;
-  /** The card under a dragging pointer, and the card a tap opened; both show their numbers. */
   let held = $state<string | null>(null);
   let open = $state<string | null>(null);
-  /** How far the current press has travelled; a tap stays under TAP_SLOP. */
   let travelled = 0;
-  /** The card a press began on; with pointer capture the click itself lands on the lane. */
   let pressed: string | null = null;
   const TAP_SLOP = 6;
 
-  /**
-   * The first set is always shown (reduced motion hides the copies) and its size is fixed
-   * in CSS, never read from the cards, so its width is exactly one loop of the drift.
-   */
   function measure() {
     const set = track.firstElementChild as HTMLElement | null;
     if (!set) return;
@@ -70,7 +56,6 @@
   function onpointerdown(event: PointerEvent) {
     travelled = 0;
     pressed = cardAt(event.target);
-    // Read live: with reduced motion the lane is a native scroller and drag stands down.
     if (event.button !== 0 || unit <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     event.preventDefault();
     offset = currentOffset();
@@ -93,13 +78,11 @@
     if (!dragging) return;
     dragging = false;
     held = null;
-    // Hand the position back to the animation: a negative delay starts it part way.
     const progress = offset / unit;
     resumeAt = -(direction === "left" ? progress : 1 - progress) * duration;
     track.style.transform = "";
   }
 
-  /** A tap toggles a card's numbers; touch screens have no hover to show them. */
   function onclick() {
     if (travelled >= TAP_SLOP) return;
     open = pressed === open ? null : pressed;
@@ -119,7 +102,6 @@
   });
 </script>
 
-<!-- Pointer-only extras: the numbers stay in the DOM for screen readers either way. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <section
   bind:this={lane}
@@ -157,11 +139,6 @@
 </section>
 
 <style>
-  /*
-   * Every size here is fixed, never read from the cards: a card's insides are absolutely
-   * placed, so a browser sizing the row from its content (Firefox does) would get ~4 px a
-   * card and stack the sets on top of each other.
-   */
   .lane {
     --gap: 1.65rem;
     --card: clamp(15.25rem, 13.5vw, 17.25rem);
@@ -234,7 +211,6 @@
     }
   }
 
-  /* No drift: one set the reader scrolls by hand. */
   @media (prefers-reduced-motion: reduce) {
     .lane {
       overflow-x: auto;

@@ -68,7 +68,6 @@
     };
     if ("onscrollend" in window) {
       window.addEventListener("scrollend", settle, { once: true });
-      // A no-op scroll (target already in view) never fires scrollend.
       navigationTimer = setTimeout(settle, 1200);
     } else {
       navigationTimer = setTimeout(settle, 900);

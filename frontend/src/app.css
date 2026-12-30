@@ -1232,9 +1232,6 @@ textarea.seq-input {
   }
 }
 
-/* Art shown whole: the image sits below the fixed navbar at its own 16:9 shape,
-   so nothing is cropped or hidden behind the bar on screens 16:9 or wider. The
-   sky colour fills the strip behind the navbar. Narrower screens crop the sides. */
 .seq-hero.seq-hero-full {
   --seq-hero-nav: 3.6rem;
   height: calc(56.25vw + var(--seq-hero-nav));
@@ -1248,7 +1245,6 @@ textarea.seq-input {
   }
 }
 
-/* Keep the title on the snow below the tree instead of across it. */
 .seq-hero-full {
   align-items: flex-end;
 }
@@ -1288,7 +1284,6 @@ textarea.seq-input {
   will-change: transform;
 }
 
-/* Figures cut out of the art sit over the fade, so they stay sharp to the bottom edge. */
 .seq-hero-fg-wrap {
   z-index: 3;
   pointer-events: none;

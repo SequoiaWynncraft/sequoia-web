@@ -64,7 +64,6 @@ afterEach(() => {
 afterAll(() => db.dispose());
 
 describe("persisted cache budget", () => {
-  // Fill the table once, then cross the limit through the real write path.
   async function fillRowBudget() {
     await reader.execute({
       sql: `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)

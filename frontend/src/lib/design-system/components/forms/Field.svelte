@@ -11,10 +11,8 @@
   }: {
     label: string;
     hint?: string;
-    /** Shown in place of the hint and flags the field visually. */
     error?: string;
     tight?: boolean;
-    /** "div" for read-only content or multiple inputs a label must not wrap. */
     element?: "label" | "div";
     children: Snippet;
   } = $props();
@@ -64,10 +62,6 @@
   });
 </script>
 
-<!-- The hint/error sits OUTSIDE the label element: a label's descendants
-     become part of the control's accessible NAME, so an appearing error
-     would rename the focused field to screen readers. It participates as
-     the control's DESCRIPTION via aria-describedby instead. -->
 <div class="field" class:field-tight={tight}>
   <svelte:element this={element} class="field-main" bind:this={main}>
     <span class="field-label">{label}</span>

@@ -7,7 +7,6 @@ const DEFAULT_LEAF_BASE_URL = "https://leaf.seqwawa.com";
 const RATES_PATH = "/v1/rates";
 const PRICES_PATH = "/api/reward-queue/prices";
 const REQUEST_TIMEOUT_MS = 5000;
-/** Leaf sends its rates with `max-age=300`. */
 const ANSWER_TTL_MS = 5 * 60 * 1000;
 const FAILURE_TTL_MS = 30 * 1000;
 
@@ -18,7 +17,6 @@ const CHANGED_DAY = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** A run of a rate's text: plain, bold (Discord's `**`), or a line break. */
 export type RatePart = { kind: "text" | "strong"; text: string } | { kind: "break" };
 
 export interface LeafRateSection {
@@ -28,17 +26,14 @@ export interface LeafRateSection {
 
 export interface LeafRates {
   sections: LeafRateSection[];
-  /** When the rates last changed: the instant, and its UTC day as "21 November 2026". */
   changed: { at: string; label: string } | null;
 }
 
-/** The Leaf one LE costs, and the least LE one request may ask for. */
 export interface LePrice {
   leafPerLe: number;
   minimum: number;
 }
 
-/** What a tome or aspect request costs in Leaf, and what LE costs (null while the backend doesn't sell LE). */
 export interface RequestPrices {
   tome: number;
   aspect: number;
@@ -50,10 +45,6 @@ export interface LeafGuide {
   prices: RequestPrices | null;
 }
 
-/**
- * Split a rate's text into plain and bold runs and line breaks, so the page
- * renders each as a text node. An unpaired `**` stays as written.
- */
 export function rateParts(text: string): RatePart[] {
   const runs = text.replace(/\r\n?/g, "\n").trim().split("**");
   if (runs.length % 2 === 0) {
@@ -71,7 +62,6 @@ export function rateParts(text: string): RatePart[] {
   return parts;
 }
 
-/** Leaf's `/v1/rates` answer, or null for anything that isn't one. Blank sections are left out. */
 export function parseLeafRates(body: unknown): LeafRates | null {
   if (!isRecord(body) || !Array.isArray(body.sections)) return null;
 
@@ -91,13 +81,11 @@ export function parseLeafRates(body: unknown): LeafRates | null {
   return { sections, changed: { at: new Date(time).toISOString(), label: CHANGED_DAY.format(time) } };
 }
 
-/** The backend's `/api/reward-queue/prices` answer, or null for anything that isn't one. */
 export function parseRequestPrices(body: unknown): RequestPrices | null {
   if (!isRecord(body) || !isNonNegativeInteger(body.tome) || !isNonNegativeInteger(body.aspect)) return null;
   return { tome: body.tome, aspect: body.aspect, le: parseLePrice(body.le) };
 }
 
-/** The answer's `le`, `{ "leaf_per_le", "minimum" }` as whole numbers of 1 or more, or null for anything else. */
 function parseLePrice(value: unknown): LePrice | null {
   if (!isRecord(value)) return null;
   const { leaf_per_le: leafPerLe, minimum } = value;
@@ -105,7 +93,6 @@ function parseLePrice(value: unknown): LePrice | null {
   return { leafPerLe, minimum };
 }
 
-/** Leaf's rates and the request prices, each cached for every visitor; null where one can't be read. */
 export async function loadLeafGuide(fetchImpl: typeof fetch): Promise<LeafGuide> {
   const [rates, prices] = await Promise.all([leafRates(fetchImpl), requestPrices(fetchImpl)]);
   return { rates, prices };
@@ -136,10 +123,6 @@ async function readJson(url: string, fetchImpl: typeof fetch): Promise<unknown> 
   }
 }
 
-/**
- * One answer shared by every request: kept for five minutes, or for thirty
- * seconds when it couldn't be read, with concurrent requests sharing one load.
- */
 function remembered<T>(load: (fetchImpl: typeof fetch) => Promise<T | null>) {
   let kept: { value: T | null; until: number } | null = null;
   let loading: Promise<T | null> | null = null;

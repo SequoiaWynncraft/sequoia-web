@@ -13,12 +13,10 @@
     today = null,
     labels = false,
   }: {
-    /** Sparse day → value pairs; days inside [from, to] without a point count as zero. */
     points: { day: string; value: number }[];
     from: string;
     to: string;
     metricLabel: string;
-    /** Suffix appended to formatted values, e.g. " h". */
     unit?: string;
     height?: number;
     decimals?: number;

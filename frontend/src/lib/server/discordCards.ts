@@ -1,7 +1,5 @@
 import { SEQUOIA_DISCORD_MANAGEMENT_URL } from "$app/env/private";
 
-// Keep this allowlist shared by the public page and the image request. The
-// private listener also serves staff paths which must never be selectable here.
 function segment(kind: string, name: string): string | null {
   if (kind === "players") {
     if (!/^(?:\w{1,16}|[\da-f]{32}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(name)) return null;
@@ -11,7 +9,6 @@ function segment(kind: string, name: string): string | null {
   return `${kind}/${encodeURIComponent(name)}`;
 }
 
-/** Present in the initial document. Discord never runs the site's JavaScript. */
 export function cardHead(url: URL): string {
   if (!SEQUOIA_DISCORD_MANAGEMENT_URL) return "";
   const parts = /^\/statistics\/global\/(players|guilds)\/([^/]+)\/?$/.exec(url.pathname);
@@ -40,8 +37,6 @@ export function cardHead(url: URL): string {
   ].join("\n");
 }
 
-// The ordinary page loads Wynncraft, series and roster data. Discord has a
-// single fetch budget for both the HTML and its media and needs only the head.
 export function crawlerPage(request: Request, head: string): Response | undefined {
   if (!head || request.method !== "GET" || !/\bDiscordbot\/\d/i.test(request.headers.get("user-agent") ?? "")) {
     return undefined;
@@ -57,7 +52,6 @@ export async function cardImage(kind: string, name: string): Promise<Response> {
   const origin = SEQUOIA_DISCORD_MANAGEMENT_URL;
   if (!origin) return new Response(null, { status: 503 });
   try {
-    // Use global fetch without cookies, bearer tokens or SvelteKit's inherited headers.
     const response = await fetch(`${origin.replace(/\/$/, "")}/v1/cards/${id}`, {
       credentials: "omit",
       redirect: "error",

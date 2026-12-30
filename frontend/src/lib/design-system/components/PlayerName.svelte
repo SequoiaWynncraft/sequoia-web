@@ -11,10 +11,7 @@
   }: {
     username: string;
     uuid?: string | null;
-    /** Canonical IGN when the display name differs from it (e.g. a donor
-     * credited under a nickname) - drives the link and face fallback. */
     player?: string | null;
-    /** Face size in px. */
     size?: number;
     link?: boolean;
   } = $props();

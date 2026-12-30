@@ -38,7 +38,6 @@ describe("BranchmasterLane", () => {
     expect(sets[0].hasAttribute("aria-hidden")).toBe(false);
     for (const copy of sets.slice(1)) {
       expect(copy.getAttribute("aria-hidden")).toBe("true");
-      // Copies scroll into view, so they must keep taking hover and drag.
       expect(copy.hasAttribute("inert")).toBe(false);
     }
   });

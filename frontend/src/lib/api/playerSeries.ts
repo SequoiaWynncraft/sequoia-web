@@ -1,10 +1,8 @@
-/** One player's per-day gains from the backend's daily rollups. Days without activity are omitted. */
 export interface PlayerSeriesResponse {
   generated_at: string;
   player_uuid: string;
   from: string;
   to: string;
-  /** Earliest rollup day per source - ranges starting before these undercount. */
   data_since: { activity: string; raids: string; war_points: string };
   days: PlayerSeriesDay[];
 }
@@ -45,7 +43,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const SERIES_DAYS = 400;
 
-/** Inclusive day count behind each tracking-chart range chip; `all` is the whole fetched series. */
 export const TRACK_RANGE_DAYS: Readonly<Record<string, number>> = {
   "1w": 7,
   "1m": 30,
@@ -54,19 +51,10 @@ export const TRACK_RANGE_DAYS: Readonly<Record<string, number>> = {
   all: SERIES_DAYS,
 };
 
-/**
- * First day of the inclusive window of `days` UTC days that ends on `to`.
- *
- * Both bounds are `YYYY-MM-DD`; a 1-day window starts and ends on `to`.
- */
 export function windowStart(to: string, days: number): string {
   return new Date(Date.parse(`${to}T00:00:00Z`) - (days - 1) * DAY_MS).toISOString().slice(0, 10);
 }
 
-/**
- * The slice of a fetched series one range chip shows, never reaching before
- * the first fetched day.
- */
 export function trackWindow(
   series: Pick<PlayerSeriesResponse, "from" | "to">,
   range: string,

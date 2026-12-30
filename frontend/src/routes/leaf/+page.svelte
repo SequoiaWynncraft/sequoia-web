@@ -24,7 +24,6 @@
   />
 </svelte:head>
 
-<!-- Kept on one line: whitespace between the branches would render as stray spaces. -->
 {#snippet rateText(parts: RatePart[])}{#each parts as part, index (index)}{#if part.kind === "break"}<br />{:else if part.kind === "strong"}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}{/snippet}
 
 <PageScaffold crumbs={view.crumbs} width="md">

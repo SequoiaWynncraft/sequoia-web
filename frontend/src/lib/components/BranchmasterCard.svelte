@@ -55,7 +55,6 @@
 </article>
 
 <style>
-  /* Stepped corners, like Minecraft's own panels. --step is one pixel step. */
   .card {
     --rank: var(--color-gold);
     --step: 3px;
@@ -124,7 +123,6 @@
     height: 5.7rem;
   }
 
-  /* A soft glow of the rank's colour from behind the head; it rises with the head. */
   .figure::before {
     content: "";
     position: absolute;
@@ -216,7 +214,6 @@
     white-space: nowrap;
   }
 
-  /* Pointer hover, the card being dragged, or a tapped card shows its numbers. */
   @media (hover: hover) {
     .card:hover .lift {
       transform: translateY(-1.3rem);
