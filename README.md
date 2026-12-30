@@ -4,7 +4,8 @@ Wynncraft guild website for player and guild statistics, community posts and eve
 
 ## Run locally
 
-Uses Bun only, no Node. `mise` pins Bun and gitleaks. `mise run setup` installs locked dependencies and copies `frontend/.env.example` to `frontend/.env` when absent.
+Mise installs Bun and the Rust toolchain for the raid tracker. Setup copies
+`frontend/.env.example` to `frontend/.env` if it is missing.
 
 ```sh
 mise trust
@@ -17,18 +18,20 @@ The dev server listens on http://localhost:5173. Edit `frontend/.env` to point a
 ## Test and build
 
 ```sh
-mise run test
 mise run check
+mise run test
 mise run build
 ```
 
-`mise run test` runs frontend unit tests. `mise run check` runs the lockfile audit, dependency advisories, svelte-check and secret scan. `mise run build` builds the production frontend.
-
-CI runs the same checks plus a production image smoke test in `.github/workflows/frontend.yml`. The secret scan runs in `.github/workflows/secrets.yml`.
+These tasks cover the frontend and the Rust tracker. To check just the website, use
+`mise run check:web`, `mise run test:web` and `mise run build:web`.
+The tracker integration tests need a separate disposable PostgreSQL instance and
+`TEST_DATABASE_URL`. Run them with `mise run test:integration`.
 
 ## Layout
 
-- `frontend/`: SvelteKit app. Routes and server loaders live in `frontend/src/routes/`. Components, API clients, events, Discord logic and server modules live in `frontend/src/lib/`. `frontend/src/lib/server/` holds server-only code and SQLite storage.
+- The SvelteKit app lives in `frontend/`. Routes and server loaders live in `frontend/src/routes/`. Components, API clients, events, Discord logic and server modules live in `frontend/src/lib/`. `frontend/src/lib/server/` holds server-only code and SQLite storage.
+- The Rust raid tracker lives in `backend/`. See [raid tracking](docs/raid-tracking.md).
 - `frontend/static/assets/`: images, fonts and emoji.
 - `frontend/Dockerfile`, `frontend/server.js`: production image and runtime server.
 - `scripts/`: lockfile audit, secret scan report template, tracker archive export files.
