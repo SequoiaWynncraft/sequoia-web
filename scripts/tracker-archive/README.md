@@ -14,25 +14,22 @@ psql "$RESTORE_URL" -X -v ON_ERROR_STOP=1 -f scripts/tracker-archive/prepare/cha
 
 ## Write and verify
 
-Use [sequoia-archive](https://github.com/SequoiaWynncraft/sequoia-backend/pull/635) with `DATABASE_URL` pointing to the restore. Use an account with read access to the source tables and both views. The writer compares every cell on readback. For each closed UTC month from July 2026 through the last poll or anomaly, set `month` to YYYY-MM and run
+Install DuckDB CLI v1.4.4 and its matching PostgreSQL extension. Export `RESTORE_URL` for a read-only account on the disposable restore. Give it access to the source tables and both materialized views. Run on a private filesystem with space for one month of temporary data.
 
 ```sh
-set -e
-for dataset in scripts/tracker-archive/*.sql; do
-  sequoia-archive "$dataset" "$month" "$archive"
-done
+duckdb -c 'INSTALL postgres'
+scripts/tracker-archive/archive 2026-07 "$archive"
 ```
 
-After the last month closes, finish the export and check every dataset against the full restore.
+Repeat for each closed UTC month through the last poll or anomaly. Each query runs in PostgreSQL. DuckDB compares the row count, each column's checksum and the rows with duplicates after reading back the Parquet file. A successful export publishes a SHA-256 seal. Repeating an export verifies the existing file.
+
+Once the last month closes, check every month against the restore, including the files already on disk.
 
 ```sh
-set -e
-for dataset in scripts/tracker-archive/*.sql; do
-  sequoia-archive "$dataset" check "$archive"
-done
+scripts/tracker-archive/archive check "$archive"
 ```
 
-Check the totals against the stopped source, including the sum of counter observations. Keep the Parquet files, seals, queries and preparation script together and private. The writer reports source columns absent by name. The expected ones are `fetched_at`, `observed_at` and `created_at` renamed to `at`, `details` split into anomaly fields and `raw_payload` represented by the payload changes. Investigate any others before retiring the source.
+Check the totals against the stopped source, including the sum of counter observations. Keep the Parquet files, seals, queries and preparation script together and private. Keep the restore and backups until all checks pass.
 
 ## Reading the files
 
