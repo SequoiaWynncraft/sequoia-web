@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+export TZ=UTC
+: "${RESTORE_URL:?Use a disposable restore}"
+[[ $(duckdb --version) == "v1.4.4 "* ]] || { echo "Use DuckDB v1.4.4" >&2; exit 1; }
+[[ $# == 2 ]] || { echo "Usage: archive YYYY-MM|check DIRECTORY" >&2; exit 1; }
+queries=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$2"
+cd "$2"
+exec 9<.
+flock -n 9
+work=$(mktemp -d .writing.XXXXXXXX)
+trap 'rm -r -- "$work"' EXIT
+
+run_sql() {
+    duckdb -batch -bail -noheader -list -init /dev/null <<SQL
+LOAD postgres;
+ATTACH '${RESTORE_URL//\'/\'\'}' AS restore (TYPE POSTGRES, READ_ONLY);
+SET TimeZone='UTC';
+$1
+SQL
+}
+
+for sql in "$queries"/tracker_*.sql; do
+    dataset=$(basename "$sql" .sql)
+    mkdir -p "$dataset"
+    table=$(sed -n 's/^table = "\(.*\)"$/\1/p' "${sql%.sql}.toml")
+    stamp=$(sed -n 's/^time = "\(.*\)"$/\1/p' "${sql%.sql}.toml")
+    months=$1
+    if [[ $1 == check ]]; then
+        months=$(run_sql "SELECT * FROM postgres_query('restore', \$\$ SELECT DISTINCT to_char($stamp AT TIME ZONE 'UTC','YYYY-MM') FROM $table \$\$);")
+        months=$(printf '%s\n' "$months" "$(find "$dataset" -name '*.parquet' -o -name '*.sealed' | sed 's|.*/||;s/\..*//')" | sort -u)
+    fi
+    for month in $months; do
+        [[ $month =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ && $month < $(date +%Y-%m) ]] || exit 1
+        end=$(date -d "$month-01 +1 month" +%Y-%m)
+        query=$(sed "s/\\\$1/'$month-01 00:00Z'::timestamptz/g;s/\\\$2/'$end-01 00:00Z'::timestamptz/g" "$sql")
+        file=$dataset/$month.parquet
+        seal=$dataset/$month.sealed
+        copy=
+        if [[ $1 == check || -e $seal ]]; then
+            [[ -f $seal && -f $file ]]
+        elif [[ ! -e $file ]]; then
+            file=$work/month.parquet
+            copy="COPY expected TO '$file' (FORMAT PARQUET, COMPRESSION ZSTD);"
+        fi
+        count=$(run_sql "CREATE TEMP TABLE expected AS FROM postgres_query('restore', \$\$ $query \$\$);
+            $copy
+            CREATE TEMP VIEW actual AS FROM read_parquet('$file');
+            SELECT IF(EXISTS (SELECT count(*),sum(hash(COLUMNS(*)::VARCHAR)) FROM expected
+                              EXCEPT SELECT count(*),sum(hash(COLUMNS(*)::VARCHAR)) FROM actual)
+                   OR EXISTS (FROM expected EXCEPT ALL FROM actual),
+                   error('Readback failed for $dataset $month'), count(*)) FROM actual;")
+        printf 'rows %s\nsource_rows %s\nsql_sha256 %s\nsha256 %s\n' "$count" "$count" \
+            "$(sha256sum < "$sql" | cut -d' ' -f1)" "$(sha256sum < "$file" | cut -d' ' -f1)" > "$work/seal"
+        if [[ $file == "$work/"* ]]; then mv "$file" "$dataset/$month.parquet"; fi
+        if [[ -e $seal ]]; then cmp "$work/seal" "$seal"; else mv "$work/seal" "$seal"; fi
+        echo "$dataset $month checked $count rows"
+    done
+done
