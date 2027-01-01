@@ -6,10 +6,8 @@ vi.mock("#lib/server/sequoiaBackend.js", () => ({
   sequoiaBackendInternalHeaders: () => ({ authorization: "Bearer mod" }),
   sequoiaBackendOrigin: () => "https://backend.test",
 }));
-vi.mock("#lib/server/sequoiaWebBackend.js", () => ({
-  sequoiaWebBackendUrl: (path: string) => `https://web.test${path}`,
-  sequoiaWebBackendInternalHeaders: () => ({ authorization: "Bearer web" }),
-}));
+const list = vi.hoisted(() => vi.fn());
+vi.mock("./trackerStore", () => ({ listTrackers: list }));
 
 const { loadModLeaderboard, loadRaffleEligible } = await import("#lib/server/raidEventBoards.js");
 
@@ -64,11 +62,9 @@ function stubRoutes(config: {
   };
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
-  vi.stubGlobal("fetch", async (input: string) => {
+  list.mockResolvedValue(config.tracked);
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(String(input));
-    if (url.pathname === "/v1/raid-events") {
-      return json(config.tracked.map((entry) => ({ slug: entry.id, name: entry.id, ...entry })));
-    }
     if (url.pathname === "/internal/mod-raids/leaderboard") {
       seen.modFrom = url.searchParams.get("from");
       seen.modTo = url.searchParams.get("to");
@@ -80,8 +76,13 @@ function stubRoutes(config: {
       seen.warTo = url.searchParams.get("to");
       return json({ entries: config.warEntries ?? [] });
     }
-    if (url.pathname.endsWith("/leaderboard")) {
-      return json(config.apiEntries ?? []);
+    if (url.pathname === "/internal/credited-raids/leaderboard") {
+      expect(url.origin).toBe("https://backend.test");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer mod");
+      const api = config.tracked.find((event) => event.tracking === "api");
+      expect(url.searchParams.get("from")).toBe(api?.starts_at);
+      expect(url.searchParams.get("to")).toBe(api?.ends_at);
+      return json({ entries: config.apiEntries ?? [] });
     }
     return new Response("not found", { status: 404 });
   });
@@ -315,38 +316,17 @@ describe("war-point trackers", () => {
 });
 
 describe("backend response contracts", () => {
-  it("copies only the documented raid event fields", async () => {
-    const { loadRaidEvents } = await import("#lib/server/raidEventBoards.js");
-    vi.stubGlobal("fetch", async () =>
-      Response.json([
-        {
-          id: "e1",
-          slug: "s",
-          name: "Fixture",
-          starts_at: "2020-01-01T00:00:00Z",
-          ends_at: "2020-01-02T00:00:00Z",
-          tracking: "mod",
-          raid: null,
-          created_by: "fixture-operator",
-        },
-        { id: 7, slug: "broken" },
-      ]),
-    );
-
-    expect(await loadRaidEvents(fetch)).toEqual([
-      { id: "e1", slug: "s", name: "Fixture", starts_at: "2020-01-01T00:00:00Z", ends_at: "2020-01-02T00:00:00Z", tracking: "mod", raid: null },
-    ]);
-  });
+  const event = { ...MONTH, name: "Fixture", slug: "fixture", tracking: "api" as const };
 
   it("copies only the documented leaderboard entry fields", async () => {
     const { loadTrackerLeaderboard } = await import("#lib/server/raidEventBoards.js");
     vi.stubGlobal("fetch", async () =>
-      Response.json([
+      Response.json({ entries: [
         { player_uuid: "u1", username: "Fixture", raids: 4, rank: "recruit", discord_id: "800000000000000008" },
-      ]),
+      ] }),
     );
 
-    expect(await loadTrackerLeaderboard(fetch, "e1")).toEqual({
+    expect(await loadTrackerLeaderboard(fetch, event)).toEqual({
       leaderboard: [{ player_uuid: "u1", username: "Fixture", raids: 4, rank: "recruit" }],
       error: null,
     });
@@ -356,7 +336,7 @@ describe("backend response contracts", () => {
     const { loadTrackerLeaderboard, viewerLeaderboardError } = await import("#lib/server/raidEventBoards.js");
     vi.stubGlobal("fetch", async () => Response.json({ error: "invalid internal API token" }, { status: 401 }));
 
-    const result = await loadTrackerLeaderboard(fetch, "e1");
+    const result = await loadTrackerLeaderboard(fetch, event);
 
     expect(result.error).toBe("invalid internal API token");
     expect(viewerLeaderboardError(result.error)).toBe("Member contributions are temporarily unavailable.");

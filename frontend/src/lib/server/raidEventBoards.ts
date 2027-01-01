@@ -4,10 +4,7 @@ import type { RaffleEntrant } from "#lib/events/raffle.js";
 import type { BadgeTier } from "#lib/site/honours.js";
 import { isRecord } from "#lib/api/guards.js";
 import { sequoiaBackendInternalHeaders, sequoiaBackendOrigin } from "#lib/server/sequoiaBackend.js";
-import {
-  sequoiaWebBackendInternalHeaders,
-  sequoiaWebBackendUrl,
-} from "#lib/server/sequoiaWebBackend.js";
+import { finishedBoard, listTrackers } from "./trackerStore";
 
 export interface RaidEvent {
   id: string;
@@ -15,7 +12,8 @@ export interface RaidEvent {
   name: string;
   starts_at: string;
   ends_at: string;
-  tracking?: TrackerKind;
+  tracking: TrackerKind;
+  finished?: boolean;
   raid?: string | null;
 }
 
@@ -52,36 +50,36 @@ export function sameUuid(left: string, right: string): boolean {
   return normalizeUuid(left) === normalizeUuid(right);
 }
 
-export async function loadRaidEvents(fetchImpl: typeof fetch): Promise<RaidEvent[]> {
-  try {
-    const response = await fetchImpl(sequoiaWebBackendUrl("/v1/raid-events"), {
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) return [];
-    return parseRows(await readJson<unknown>(response, []), parseRaidEvent, "raid event");
-  } catch {
-    return [];
-  }
+export async function loadRaidEvents(): Promise<RaidEvent[]> {
+  return listTrackers().catch(() => []);
 }
 
 export async function loadTrackerLeaderboard(
   fetchImpl: typeof fetch,
-  eventId: string,
+  event: RaidEvent,
 ): Promise<LeaderboardResult> {
-  const headers = sequoiaWebBackendInternalHeaders();
-  if (!headers) return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
+  const unavailable = { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
   try {
-    const response = await fetchImpl(
-      sequoiaWebBackendUrl(`/v1/raid-events/${encodeURIComponent(eventId)}/leaderboard`),
-      { headers, signal: AbortSignal.timeout(6000) },
-    );
+    if (event.finished) return { leaderboard: await finishedBoard(event.id), error: null };
+    const headers = sequoiaBackendInternalHeaders();
+    const origin = sequoiaBackendOrigin();
+    if (!headers || !origin) return unavailable;
+    const query = new URLSearchParams({ from: event.starts_at, to: event.ends_at });
+    const response = await fetchImpl(`${origin}/internal/credited-raids/leaderboard?${query}`, {
+      headers, signal: AbortSignal.timeout(6000),
+    });
     if (!response.ok) return { leaderboard: [], error: await readError(response) };
     const body: unknown = await response.json();
-    if (!Array.isArray(body)) return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
-    const leaderboard = parseRows(body, parseLeaderboardEntry, "leaderboard row");
+    if (!isRecord(body) || !Array.isArray(body.entries)) return unavailable;
+    const leaderboard: RaidLeaderboardEntry[] = [];
+    for (const row of body.entries) {
+      const entry = parseLeaderboardEntry(row);
+      if (!entry) return unavailable;
+      leaderboard.push(entry);
+    }
     return { leaderboard, error: null };
   } catch {
-    return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
+    return unavailable;
   }
 }
 
@@ -228,15 +226,15 @@ export async function loadRaffleEligible(
     failOnPending?: boolean;
   },
 ): Promise<RaffleEligibility> {
-  const tracked = await resolveTrackedEvent(fetchImpl, tracker.eventId);
-  const board = await loadTrackerBoard(fetchImpl, tracker, roster, options, tracked);
+  const tracked = await resolveTrackedEvent(tracker.eventId);
+  const board = await loadTrackerBoard(fetchImpl, roster, options, tracked);
   if (board.error) return { entrants: [], error: board.error };
   const pending = options.failOnPending ? pendingWarsError(board.leaderboard) : null;
   if (pending) return { entrants: [], error: pending };
   let gate: Set<string> | null = null;
   if (options.requiredRaids !== undefined && options.requiredRaids > 0) {
     const fullBoard = options.window
-      ? await loadTrackerBoard(fetchImpl, tracker, roster, {}, tracked)
+      ? await loadTrackerBoard(fetchImpl, roster, {}, tracked)
       : board;
     if (fullBoard.error) return { entrants: [], error: fullBoard.error };
     const fullPending = options.failOnPending ? pendingWarsError(fullBoard.leaderboard) : null;
@@ -264,20 +262,19 @@ export function pendingWarsError(leaderboard: RaidLeaderboardEntry[]): string | 
 }
 
 export async function resolveTrackedEvent(
-  fetchImpl: typeof fetch,
   eventId: string,
 ): Promise<RaidEvent | undefined> {
-  return (await loadRaidEvents(fetchImpl)).find((entry) => entry.id === eventId);
+  return (await loadRaidEvents()).find((entry) => entry.id === eventId);
 }
 
 export async function loadTrackerBoard(
   fetchImpl: typeof fetch,
-  tracker: NonNullable<GuildEvent["tracker"]>,
   roster: GuildMemberStats[],
   options: { window?: { from: string; to: string } },
   tracked: RaidEvent | undefined,
 ): Promise<LeaderboardResult> {
-  const tracking = tracked?.tracking ?? tracker.tracking;
+  if (!tracked) return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
+  const tracking = tracked.tracking;
   if (tracking === "api") {
     if (options.window) {
       return {
@@ -286,11 +283,10 @@ export async function loadTrackerBoard(
           "Windowed raffles aren't supported for API-tracked events - remove the window or use a mod tracker.",
       };
     }
-    const board = await loadTrackerLeaderboard(fetchImpl, tracker.eventId);
+    const board = await loadTrackerLeaderboard(fetchImpl, tracked);
     if (board.error) return board;
     return { leaderboard: rosterMembersOnly(board.leaderboard, roster), error: null };
   }
-  if (!tracked) return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE };
   return loadModLeaderboard(
     fetchImpl,
     {
@@ -328,45 +324,6 @@ function rosterMembersOnly(
   });
 }
 
-function isTrackerKind(value: unknown): value is TrackerKind {
-  return value === "api" || value === "mod" || value === "wars";
-}
-
-/**
- * Copies the documented fields of each backend row; anything else the backend
- * adds stays server-side. Malformed rows are dropped and logged so contract
- * drift shows up rather than silently reshaping a board.
- */
-function parseRows<T>(body: unknown, parse: (value: unknown) => T | null, label: string): T[] {
-  if (!Array.isArray(body)) {
-    console.warn(`sequoia-web-backend: expected a list of ${label}s`);
-    return [];
-  }
-  const rows = body.map(parse).filter((row) => row !== null);
-  if (rows.length < body.length) {
-    console.warn(`sequoia-web-backend: dropped ${body.length - rows.length} malformed ${label}(s)`);
-  }
-  return rows;
-}
-
-function parseRaidEvent(value: unknown): RaidEvent | null {
-  if (!isRecord(value)) return null;
-  const { id, slug, name, starts_at, ends_at, tracking, raid } = value;
-  if (
-    typeof id !== "string" ||
-    typeof slug !== "string" ||
-    typeof name !== "string" ||
-    typeof starts_at !== "string" ||
-    typeof ends_at !== "string"
-  ) {
-    return null;
-  }
-  const event: RaidEvent = { id, slug, name, starts_at, ends_at };
-  if (isTrackerKind(tracking)) event.tracking = tracking;
-  if (typeof raid === "string" || raid === null) event.raid = raid;
-  return event;
-}
-
 function parseLeaderboardEntry(value: unknown): RaidLeaderboardEntry | null {
   if (!isRecord(value)) return null;
   const { player_uuid, username, raids, rank } = value;
@@ -382,15 +339,7 @@ function parseLeaderboardEntry(value: unknown): RaidLeaderboardEntry | null {
   return { player_uuid, username, raids, rank };
 }
 
-async function readJson<T>(response: Response, fallback: T): Promise<T> {
-  try {
-    return (await response.json()) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 async function readError(response: Response): Promise<string> {
-  const body = await readJson<{ error?: string }>(response, {});
-  return body.error ?? `Request failed with status ${response.status}.`;
+  const body: unknown = await response.json().catch(() => null);
+  return isRecord(body) && typeof body.error === "string" ? body.error : `Request failed with status ${response.status}.`;
 }

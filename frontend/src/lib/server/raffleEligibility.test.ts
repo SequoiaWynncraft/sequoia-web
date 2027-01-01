@@ -198,7 +198,7 @@ describe("resolveEligibility", () => {
       ROSTER,
     );
     expect(result.entrants.map((entrant) => entrant.username)).toEqual(["Alice"]);
-    expect(mockBoard).toHaveBeenCalledWith(fetch, event().tracker, ROSTER, { window: subDay }, undefined);
+    expect(mockBoard).toHaveBeenCalledWith(fetch, ROSTER, { window: subDay }, undefined);
     expect(mockProgress).not.toHaveBeenCalled();
   });
 
@@ -217,7 +217,7 @@ describe("resolveEligibility", () => {
       ROSTER,
     );
     expect(result.entrants.map((entrant) => entrant.username)).toEqual(["Alice"]);
-    expect(mockBoard).toHaveBeenCalledWith(fetch, event().tracker, ROSTER, { window: undefined }, undefined);
+    expect(mockBoard).toHaveBeenCalledWith(fetch, ROSTER, { window: undefined }, undefined);
   });
 
   it("weights by stat gains, flooring and dropping zero-ticket members", async () => {

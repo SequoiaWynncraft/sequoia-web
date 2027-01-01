@@ -34,7 +34,7 @@ export interface EventFormContext {
 export async function eventFormContext(fetchImpl: typeof fetch): Promise<EventFormContext> {
   const [stats, raidEvents, presets, profiles] = await Promise.all([
     getGuildStats(fetchImpl, { allowStale: true }).catch(() => null),
-    loadRaidEvents(fetchImpl),
+    loadRaidEvents(),
     listPresets().catch(() => [] as EventPreset[]),
     Promise.race([
       getLinkedRankProfiles(fetchImpl).catch(() => null),

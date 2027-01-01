@@ -61,10 +61,10 @@ export async function loadTrackerStandings(
   tracker: NonNullable<GuildEvent["tracker"]>,
   roster: GuildMemberStats[] | null,
 ): Promise<LeaderboardResult & { unit: StandingsUnit }> {
-  const tracked = (await loadRaidEvents(fetchImpl)).find((entry) => entry.id === tracker.eventId);
+  const tracked = (await loadRaidEvents()).find((entry) => entry.id === tracker.eventId);
   const tracking = tracked?.tracking ?? tracker.tracking;
   const unit = standingsUnit(tracking);
-  if (tracking === "api") return { ...(await loadTrackerLeaderboard(fetchImpl, tracker.eventId)), unit };
+  if (tracked && tracking === "api") return { ...(await loadTrackerLeaderboard(fetchImpl, tracked)), unit };
   if (!tracked || roster === null) {
     return { leaderboard: [], error: LEADERBOARD_UNAVAILABLE, unit };
   }

@@ -50,7 +50,7 @@ export const load: PageServerLoad = async ({ fetch, url, parent }) => {
     .catch(() => EMPTY_RANKS);
   const { viewer } = await parent();
   const [events, stats, storedEvents, { audience, roster: freshRoster }] = await Promise.all([
-    loadRaidEvents(fetch),
+    loadRaidEvents(),
     getGuildStats(fetch, { allowStale: viewer === null || viewer.websiteAdmin }).catch(() => null),
     eventStore.list().catch(() => [] as StoredEvent[]),
     resolveEventAudience(fetch, viewer),
@@ -140,7 +140,7 @@ export const load: PageServerLoad = async ({ fetch, url, parent }) => {
               { ...selectedEvent, raid: selectedEvent.raid ?? selectedRaid },
               leaderboardRoster,
             )
-        : await loadTrackerLeaderboard(fetch, selectedEvent.id);
+        : await loadTrackerLeaderboard(fetch, selectedEvent);
     leaderboard = result.leaderboard;
     leaderboardError = viewerLeaderboardError(result.error);
   }

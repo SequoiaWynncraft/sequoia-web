@@ -239,7 +239,7 @@ class TrackerBoards {
   ): Promise<{ counts: Map<string, number> } | { error: string }> {
     const tracker = this.event.tracker;
     if (tracker) {
-      this.tracked ??= resolveTrackedEvent(this.fetchImpl, tracker.eventId);
+      this.tracked ??= resolveTrackedEvent(tracker.eventId);
       const tracking = (await this.tracked)?.tracking ?? tracker.tracking;
       if (tracking === "wars") {
         return { error: "This rule counts raids, but the event's tracker counts war points." };
@@ -266,10 +266,9 @@ class TrackerBoards {
         error: "This raffle counts the standings board, so the event needs a tracker.",
       };
     }
-    this.tracked ??= resolveTrackedEvent(this.fetchImpl, tracker.eventId);
+    this.tracked ??= resolveTrackedEvent(tracker.eventId);
     const board = await loadTrackerBoard(
       this.fetchImpl,
-      tracker,
       this.roster,
       { window },
       await this.tracked,

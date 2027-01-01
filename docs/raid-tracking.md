@@ -1,75 +1,34 @@
-# Guild raid tracking
+# Event standings
 
-The tracker in `backend/` polls Wynncraft's guild endpoint for `GUILD_PREFIX` and stores snapshots in Postgres. Contributions come from each member's `globalData.currentGuildRaids.total`. The first snapshot is a baseline. Later increases become `member_raid_deltas`, and missing or decreasing counters become `tracker_anomalies`.
+The website keeps tracker definitions in its own SQLite database. The editor still creates and updates them under the event manager permission and records each change in the audit log. Existing tracker UUIDs and slugs stay the same.
 
-## Configuration
-
-Production needs `DATABASE_URL`, `WYNNCRAFT_ACCESS_TOKEN` and `INTERNAL_API_TOKEN`.
-
-| Variable | Default |
+| Source | Count |
 |---|---|
-| `GUILD_PREFIX` | `SEQ` |
-| `POLL_INTERVAL_SECONDS` | `130` |
-| `WYNN_API_BASE_URL` | `https://api.wynncraft.com/v3` |
-| `TRACKER_RETENTION` | `off` (`off`, `dry-run` or `apply`) |
-| `TRACKER_RAW_PAYLOAD_DAYS` | `0` (up to 30) |
-| `TRACKER_COUNTER_COMPACTION_DAYS` | `7` |
-| `TRACKER_ANOMALY_DAYS` | `90` |
+| Wynncraft API | Credited raids observed from the exact start through the exact end, including both instants. Maximum window 400 days. The July 4–18 result is final and never recomputed. |
+| Mod | Mod completions in the existing window, optionally scoped to a raid. |
+| Wars | War points in the existing window, including the existing pending-price rules. |
 
-## Deployment
+All live boards use the private sequoia-backend origin and its internal token. Keep the existing website settings for that backend, Leaf and Bagshop. Only the site container needs a volume, mounted at `/app/frontend/.data` with owner `10001:10001`.
 
-Run three services on one private network:
+## Cutover
 
-- **Frontend:** `frontend/Dockerfile`, port 3000. Set `SEQUOIA_WEB_BACKEND_URL` to the tracker (for example `http://sequoia-web-backend:8080`) and `SEQUOIA_WEB_BACKEND_INTERNAL_TOKEN` to the tracker's `INTERNAL_API_TOKEN`. The other variables are in `frontend/.env.example`.
-- **Tracker:** `backend/Dockerfile`, port 8080, with the variables above.
-- **Postgres**, used only by the tracker.
+1. **Keep the website PR open. Merging deploys it immediately.** Deploy the backend’s `/internal/credited-raids/leaderboard` first. Wait until 5 January, after both December mod events have ended. Keep the old image, tracker and databases for rollback.
+2. Pause all website writes and tracker edits through the cutover. Keep the poller running. Back up both databases. From the PR checkout, set `TRACKER_DATABASE_URL` to a read-only connection to the **dev** tracker’s PostgreSQL database. Set `SEQUOIA_BACKEND_URL` and `SEQUOIA_BACKEND_INTERNAL_TOKEN` to read the mod and war boards. Set `site_db` to the live SQLite path and `volume` to the host directory mounted at `/app/frontend/.data`. Use a fresh path for each run, including after a rehearsal.
+3. Give the site user a private directory on that volume. Run the importer as the same user with read access to the checkout and live file. The copy inherits that ownership. Run these commands where the volume’s numeric IDs match the container’s.
 
-Both images run as `10001:10001`. The frontend writes only to `/app/frontend/.data`, where the default `SEQUOIA_WEB_DB_URL` keeps its SQLite file, so a volume mounted there must be owned by `10001:10001`. Docker sets that on a new named volume, but an existing volume keeps its owner. With `TURSO_DATABASE_URL` no volume is needed.
+   ```sh
+   set -eu
+   umask 077
+   mkdir "$volume/cutover"
+   chown 10001:10001 "$volume/cutover"
+   new_site_db="$volume/cutover/site.db"
+   setpriv --reuid=10001 --regid=10001 --clear-groups bun scripts/import-trackers.ts "$site_db" "$new_site_db"
+   ```
 
-Trigger a poll after deploying:
+4. Use only a successful output. The importer refuses an existing destination. It checks the compact copy, the event definitions, the July result (98 rows and 6,280 raids), and the ordered count and SHA-256 of every board before roster filtering. It compares all events, posts and raffle rolls to the live file at the end. Any difference stops publication. Compare the reported tracker count with the source, expected 14 at rehearsal. Never publish either database.
+5. **Before merging**, set `SEQUOIA_WEB_DB_URL=file:/app/frontend/.data/cutover/site.db` in the website deployment and unset `TURSO_DATABASE_URL`, which takes precedence. Confirm the next deployment will use that mount and path. Only then merge. Wait for `/healthz` to return 200 and check the event list, July export, both December standings and internal award feed before reopening writes. If a check fails, restore the old image and file setting with the existing tracker. Once writes resume, preserve them before any rollback.
+6. Once the new site is live on its own data, stop the tracker. Export all months including the last poll and anomaly with the monthly archive datasets when each UTC month has closed. Verify every seal against the stopped database. Keep the original databases until the files and backups have been verified and retirement is approved.
 
-```bash
-curl -X POST "$TRACKER_URL/internal/poll-now" \
-  -H "authorization: Bearer $INTERNAL_API_TOKEN"
-```
+## Previews
 
-## Raid events
-
-Create events through the tracker's internal API. `tracking` picks the contribution source:
-
-- `api` (default): changes in Wynncraft's `currentGuildRaids` counters between polls.
-- `mod`: in-game completions reported by the Sequoia mod and stored by sequoia-backend. Only parties with at least one mod user count. The frontend needs `SEQUOIA_BACKEND_INTERNAL_TOKEN` to read them.
-- `wars`: war points from mod-reported wars over the event window. Standings, milestones, raffle tickets and the CSV export count war points instead of raids.
-
-```bash
-curl -X POST "$TRACKER_URL/internal/raid-events" \
-  -H "authorization: Bearer $INTERNAL_API_TOKEN" \
-  -H "content-type: application/json" \
-  -d '{"slug":"summer-raid-week","name":"Summer raid week","tracking":"mod",
-       "starts_at":"2026-07-20T00:00:00Z","ends_at":"2026-07-27T00:00:00Z"}'
-```
-
-## Retention
-
-The tracker stores each member's UUID, username, rank and raid counters. Online status and guild join dates are dropped when a poll is parsed. There is no per-player erasure.
-
-| Data | Kept |
-|---|---|
-| Raid deltas (event scores) | Forever |
-| Counter samples | All for `TRACKER_COUNTER_COMPACTION_DAYS`. After that, at most 3 per member, guild and UTC day: the first, the last and the one with the most guild raids. A run of identical samples across days keeps only its first and last |
-| Snapshots | While a counter, delta or anomaly refers to them, while they hold a raw response inside `TRACKER_RAW_PAYLOAD_DAYS`, and always each guild's latest |
-| Anomalies | `TRACKER_ANOMALY_DAYS` |
-| Raw responses | `TRACKER_RAW_PAYLOAD_DAYS`. With `0` a snapshot keeps only its payload hash |
-| Presence from older versions | Cleared on the first applied pass |
-
-Raw responses include presence. If `TRACKER_RAW_PAYLOAD_DAYS` is above 0 without `TRACKER_RETENTION=apply`, they accumulate, and the tracker warns at startup.
-
-Pruning leaves event scores unchanged, because they are sums of deltas, and polling keeps diffing against each guild's latest snapshot. Counter history older than the compaction window keeps each day's opening, closing and peak values only.
-
-Nothing is pruned by default. Each pass is one transaction holding each guild's ingest lock, so polls wait for it.
-
-1. **Dry run:** `sequoia-web-backend retention` in the tracker container prints a JSON count of what would be removed, then rolls back. It never migrates, and it refuses a schema from another version until this version has started once and migrated it.
-2. **Apply:** back up the database, then run `sequoia-web-backend retention --apply`. It migrates first, like starting the server. Deleted history can't be recomputed.
-3. **Schedule:** `TRACKER_RETENTION=apply` runs a pass daily, starting 10 minutes after startup. `dry-run` logs the counts instead.
-
-The first applied pass rewrites every legacy counter row to clear presence, so tables grow until vacuum and only `VACUUM FULL` or a rebuild returns disk space. Migration `0006` builds three indexes, and writes to deltas and anomalies wait while they build.
+For `dev.seqwawa.com`, route the existing hostname to one on-demand instance of the frontend image for the dev commit. Use a disposable SQLite volume and test services, without production credentials. Scale it to zero after the preview session. No separate tracker or preview PostgreSQL is needed.
